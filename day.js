@@ -1,0 +1,177 @@
+'use strict';
+let bytes={},plan,day=null,screen='today',tab='reels',messages=[],activeProducts=[],pending=0,toastTimer;
+const view=$('viewer'), main=$('main'), modes={reels:'ريلز',posts:'بوستات',stories:'ستوري',replies:'ردود واتساب'};
+const controls={today:'النهارده',next:'الأيام الجاية',services:'الخدمات والردود'};
+const featured=[59,63,64,70,1,54,62,52,67,68,69,71,72,73,74,75,76,53,55,56,57,58,60,61,65,66];
+const posts=[...featured.map(id=>catalog.posts.find(p=>p.id===id)),...catalog.posts.filter(p=>!featured.includes(p.id))];
+const count=(n,word,plural)=>ar(n)+' '+(n>=3&&n<=10?plural:word);
+function notify(msg){
+ $('toast').textContent=msg;$('toast').hidden=false;
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3200)
+}
+function closeView(){
+ for(const video of view.querySelectorAll('video'))video.pause();
+ if(view.open)view.close();$('viewerBody').replaceChildren()
+}
+function openView(title,html){
+ $('modalTitle').textContent=title;$('viewerBody').innerHTML=html;
+ if(!view.open)view.showModal();view.scrollTop=0
+}
+view.oncancel=e=>{e.preventDefault();closeView()};
+view.onclick=e=>{if(e.target===view||e.target.closest('[data-close]'))closeView()};
+async function copyText(txt,button){
+ let ok=false;
+ try{await navigator.clipboard.writeText(txt);ok=true}catch{
+  const el=document.createElement('textarea');el.value=txt;el.style.cssText='position:fixed;opacity:0;top:0;right:0';
+  (view.open?view:document.body).append(el);el.select();try{ok=document.execCommand('copy')}catch{}el.remove();
+ }
+ if(ok){const old=button.innerHTML;button.innerHTML=icon('check')+'اتنسخ';button.disabled=true;setTimeout(()=>{button.innerHTML=old;button.disabled=false},1600)}
+ else{openView('انسخ النص من هنا','<textarea readonly id="copyme"></textarea>');$('copyme').value=txt;$('copyme').select()}
+}
+const copyButton=(t,label='نسخ')=>'<button class="light" data-copy="'+(messages.push(t)-1)+'">'+icon('copy')+label+'</button>';
+const fileURL=src=>src;
+const link=(src,name,label)=>'<a class="download" data-prepared="1" href="'+esc(fileURL(src,name))+'" download="'+esc(name)+'">'+icon('save')+label+'</a>';
+const warning=(msg,kind)=>msg?'<div class="review" role="note"><b>'+kind+'</b> '+esc(msg)+'</div>':'';
+const slotName=i=>['13','17','20'][i]||String(i+1);
+function rowsOf(batch,first=1){
+ let n=first;return batch.products.flatMap(p=>{
+  const entries=[];
+  const add=(file,type)=>entries.push({file,name:String(n++).padStart(2,'0')+'-'+p.code+'-'+type+'.'+file.split('.').at(-1),code:p.code});
+  if(p.reel?.file)add(p.reel.file,'reel');
+  add(p.design,'offer');return entries;
+ })
+}
+function product(p,i){
+ const a=activeProducts.push(p)-1,r=p.reel,t='عرض الصنف '+p.code;
+ const img='<button class="picture" aria-label="تكبير '+esc(t)+'" data-image="'+a+'"><img src="'+esc(fileURL(p.design))+'" alt="'+esc(t)+'" width="1080" height="1920" loading="'+(a<4?'eager':'lazy')+'" decoding="async"></button>';
+ const dl=link(p.design,p.code+'-offer.webp','تحميل الصورة');
+ const video=r?.file?'<div class="reel"><div class="by"><span>صاحب الريل</span><bdi>'+esc(r.by||'الاسم مش مذكور')+'</bdi></div>'+warning(r.review,'ملاحظة الريل')+'<div class="videoSlot"><button type="button" class="play" data-play="'+a+'" aria-label="تشغيل ريل '+p.code+'">'+icon('play')+'تشغيل الريل</button></div>'+link(r.file,p.code+'-reel.mp4','تحميل الريل')+'</div>':'';
+ return '<article class="product" data-code="'+esc(p.code)+'"><h3>كود الصنف <bdi>'+esc(p.code)+'</bdi></h3>'+warning(p.review,'ملاحظة الصنف')+img+dl+video+'</article>'
+}
+const counters=ps=>count(ps.length,'صنف','أصناف')+' · '+count(ps.filter(p=>p.reel?.file).length,'ريل','ريلز');
+function branchControl(){
+ return '<div class="switch" role="group" aria-label="اختيار الفرع">'+Object.entries(branches).map(([b,t])=>'<button data-branch="'+b+'" aria-pressed="'+(branch===b)+'">فرع '+t+'</button>').join('')+'</div>';
+}
+function textCard(title,text){
+ return '<article class="textcard"><div><h3>'+esc(title)+'</h3>'+copyButton(text)+'</div><p>'+esc(text)+'</p></article>';
+}
+function showDay(){
+ const isNow=screen==='today',d=day?.branches[branch],ps=d?.batches.flatMap(t=>t.products);
+ let heading='<div class="topline">'+branchControl();
+ if(!isNow){
+  const choices=plan.days.filter(d=>d.date!==iso);
+  heading+='<label class="pick">'+icon('date')+'<select id="dateChoice" aria-label="اختار اليوم">'+choices.map(d=>'<option '+(d.date===day?.date?'selected ':'')+'value="'+d.date+'">'+esc(pretty(d.date))+(d.date<iso?' · فات':'')+'</option>').join('')+'</select></label>'
+ }
+ heading+='</div>';
+ if(!d){main.innerHTML=heading+'<section class="empty"><h1>مفيش عروض للنهارده في الملف</h1><p>الجدول من ٢٢ ديسمبر ٢٠٢٦ لحد ٤ يناير ٢٠٢٧.</p><a href="#next">شوف الأيام المتاحة</a></section>';return}
+ const total=d.batches.map((t,i)=>'<button data-jump="'+i+'">'+icon('clock')+esc(t.time)+'</button>').join('');
+ const status=isNow?'<div class="status"><button id="record" class="done" data-action="record">'+icon('check')+'تم النشر</button></div>':'';
+ heading+='<section class="brief"><div><p class="date">'+icon('date')+esc(pretty(day.date))+'</p><h1>'+esc(d.title)+'</h1><p class="count">'+counters(ps)+'</p></div>'+status+'</section>';
+ let acc=0;
+ const batches=d.batches.map((t,i)=>{
+  const rows=rowsOf(t),mb=(rows.reduce((n,r)=>n+bytes[r.file],0)/1048576).toFixed(1);
+  const dl='<button class="primary" data-batch="'+i+'">'+icon('save')+'تحميل الدفعة</button>';
+  const h='<section class="batch" id="batch'+i+'"><div class="batchTitle"><div><h2>'+icon('clock')+esc(t.time)+'</h2><p>'+counters(t.products)+'</p></div><div class="batchLoad">'+dl+'<small>'+ar(mb)+' م.ب · ZIP</small></div></div><div class="items" style="--n:'+t.products.length+'">'+t.products.map((p,k)=>product(p,k+acc)).join('')+'</div></section>';acc+=t.products.length;return h
+ }).join('');
+ const texts='<details id="texts"><summary>'+icon('file')+'نصوص اليوم <span>'+ar(d.captions.length)+'</span></summary><div class="textlist">'+d.captions.map(c=>textCard(c.title,c.text)).join('')+'</div></details>';
+ main.innerHTML=heading+'<div class="quick">'+total+'<button data-jump="texts">'+icon('copy')+'النصوص</button></div>'+texts+batches;
+}
+function serviceItems(){
+ const area=$('serviceGrid');let html='';
+ const term=$('search')?.value.trim().replace(/[٠-٩]/g,v=>'٠١٢٣٤٥٦٧٨٩'.indexOf(v)).toLowerCase()||'';
+ const accept=(x,id)=>!term||(/^\d+$/.test(term)?Number(term)===id:term.split(/\s+/).every(t=>x.toLowerCase().includes(t)));
+ if(tab==='replies')html=replies.filter(x=>accept(x.join(' '))).map(x=>textCard(...x)).join('');
+ else{
+  const reel=tab==='reels',story=tab==='stories';
+  html=(reel?catalog.reels:posts).filter(x=>accept([x.title,x.caption,x.story].join(' '),x.id)).map(x=>{
+   let thumb=(reel?'reels':story?'short':'thumb')+'/'+x.id+'.webp',file=tab+'/'+x.id+(reel?'.mp4':'.webp');
+   return '<article class="service"><button data-service="'+x.id+'" class="picture"><img loading="lazy" class="'+(tab==='posts'?'post':'')+'" src="'+thumb+'" alt="'+esc(x.title)+'">'+(reel?'<span class="watch">'+icon('play')+'</span>':'')+'</button><h3>'+esc(x.title)+'</h3><div class="actions">'+link(file,'Dawaa-'+tab+'-'+x.id+(reel?'.mp4':'.webp'),'تحميل')+copyButton(story?x.story||x.caption:x.caption,'نسخ النص')+'</div></article>'
+  }).join('')
+ }
+ area.className=tab==='replies'?'textlist':'serviceGrid';
+ area.innerHTML=html||'<p class="empty">مفيش نتائج. جرّب كلمة تانية.</p>';
+}
+function openService(id){
+ const reel=tab==='reels',story=tab==='stories',x=(reel?catalog.reels:catalog.posts).find(o=>o.id===id);
+ if(!x)return;
+ const file=tab+'/'+id+(reel?'.mp4':'.webp');
+ const content=reel?'<video controls playsinline autoplay src="'+file+'" poster="reels/'+id+'.webp"></video>':'<img src="'+file+'" alt="'+esc(x.title)+'">';
+ openView(x.title,content+'<div class="actions">'+link(file,'Dawaa-'+tab+'-'+id+(reel?'.mp4':'.webp'),'تحميل')+copyButton(x.caption,'نسخ الكابشن')+(story&&x.story?copyButton(x.story,'نسخ الستوري'):'')+'</div><p>'+esc(x.caption)+'</p>'+(story&&x.story?'<p>'+esc(x.story)+'</p>':''))
+}
+function showServices(){
+ const ns={reels:catalog.reels.length,posts:catalog.posts.length,stories:catalog.posts.length,replies:replies.length};
+ main.innerHTML='<div class="serviceHeading"><h1>الخدمات والردود</h1><input type="search" placeholder="ابحث بالاسم أو الرقم" aria-label="دور على خدمة أو رد" id="search"></div><div class="serviceTabs">'+Object.keys(modes).map(k=>'<button aria-pressed="'+(k===tab)+'" data-tab="'+k+'">'+modes[k]+' <span>'+ar(ns[k])+'</span></button>').join('')+'</div><div id="serviceGrid"></div>';
+ $('search').oninput=serviceItems;serviceItems()
+}
+async function render(){
+ if(!plan)return;
+ closeView();messages=[];activeProducts=[];
+ let key=location.hash.slice(1),parts=key.split('/');
+ const old=key.match(/^today-(shami|shukri)$/);
+ if(old){branch=old[1];save('branch',branch)}
+ let legacy=/^(post|reel|story)-(\d+)$/.exec(key);
+ if(legacy)parts=['services',{story:'stories',post:'posts',reel:'reels'}[legacy[1]]];
+ if(Object.hasOwn(modes,key))parts=['services',key];
+ screen=Object.hasOwn(controls,parts[0])?parts[0]:'today';
+ const today=plan.days.find(d=>d.date===iso);
+ list={day:today&&{iso:today.date}};
+ day=screen==='today'?today:screen==='next'?plan.days.find(d=>d.date!==iso&&d.date===parts[1])||plan.days.find(d=>d.date>iso)||plan.days.find(d=>d.date!==iso):null;
+ document.title=controls[screen]+' | صيدليات دواء';
+ document.querySelectorAll('nav a').forEach(a=>a.dataset.page===screen?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+ if(screen==='services'){tab=Object.hasOwn(modes,parts[1])?parts[1]:'reels';showServices();if(legacy)openService(+legacy[2])}
+ else{
+  showDay()
+ }
+ window.scrollTo(0,0)
+}
+function changeBranch(b){
+ if(!Object.hasOwn(branches,b))return;
+ branch=b;save('branch',b);
+ if(screen==='today'||screen==='services'){try{history.replaceState(null,'','#today-'+b)}catch{location.hash='today-'+b}}
+ render()
+}
+async function bundle(el){
+ const group=day.branches[branch].batches[+el.dataset.batch],rows=rowsOf(group),title=el.innerHTML;
+ const name='Dawaa-'+day.date+'-'+branch+'-'+slotName(+el.dataset.batch)+'00.zip';
+ el.disabled=true;const zip=storyZip();let i=0;
+ try{
+  for(const r of rows){
+   if(!el.isConnected)return;
+   el.textContent='تجهيز '+ar(++i)+' من '+ar(rows.length);
+   const file=await mediaSave.read(r.file,r.file.endsWith('.mp4'));
+   if(file.size!==bytes[r.file])throw Error('size');
+   zip.add(r.name,new Uint8Array(await file.arrayBuffer()))
+  }
+  if(el.isConnected)mediaSave.save(el,zip.blob(),name)
+ }catch{if(el.isConnected)mediaSave.status(el,'الملف رقم '+ar(i)+' ما اكتملش. جرّب تاني أو حمّله لوحده.')}
+ finally{el.disabled=false;el.innerHTML=title}
+}
+document.addEventListener('play',e=>{if(e.target.tagName==='VIDEO')document.querySelectorAll('video').forEach(v=>{if(v!==e.target)v.pause()})},true);
+document.addEventListener('error',e=>{if(e.target.tagName==='VIDEO')notify('التشغيل وقف. جرّب التحميل أو افتح الريل تاني.')},true);
+document.addEventListener('change',e=>{if(e.target.id==='dateChoice')location.hash='next/'+e.target.value});
+document.addEventListener('click',e=>{
+ const btn=e.target.closest('button');if(!btn||btn.disabled)return;const d=btn.dataset;
+ if(d.copy!=null)copyText(messages[+d.copy],btn);
+ else if(d.branch)changeBranch(d.branch);
+ else if(d.jump!=null){
+  if(d.jump==='texts')$('texts').open=true;
+  $(d.jump==='texts'?'texts':'batch'+d.jump).scrollIntoView({block:'start'})
+ }
+ else if(d.image!=null){const p=activeProducts[+d.image];openView('كود الصنف '+p.code,'<img src="'+esc(fileURL(p.design))+'" alt="صورة العرض"><div class="actions">'+link(p.design,p.code+'-offer.webp','تحميل الصورة')+'</div>')}
+ else if(d.play!=null){
+  const p=activeProducts[+d.play],v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='none';v.setAttribute('aria-label','ريل '+p.code);v.src=fileURL(p.reel.file);
+  btn.replaceWith(v);v.play().catch(()=>{if(v.isConnected)notify('اضغط تشغيل على الفيديو.')})
+ }
+ else if(d.batch!=null)bundle(btn);
+ else if(d.tab)location.hash='services/'+d.tab;
+ else if(d.service)openService(+d.service)
+});
+async function boot(){
+ try{
+  const load=f=>fetch(f,{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error(f);return r.json()});
+  [plan,bytes]=await Promise.all([load('brand-days.json'),load('sizes.json')]);
+  if(!plan.days?.length)throw Error();
+  render();window.addEventListener('hashchange',render);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&getDay()!==iso)location.reload()});
+ }catch(e){console.error(e);main.innerHTML='<div class="empty"><p>الجدول ما فتحش. راجع الاتصال وحاول تاني.</p><button class="primary" onclick="location.reload()">إعادة المحاولة</button></div>'}
+}
