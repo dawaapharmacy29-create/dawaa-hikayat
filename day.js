@@ -106,6 +106,7 @@ function showServices(){
 }
 async function render(){
  if(!plan)return;
+ if(Link.take())Link.changed();
  closeView();messages=[];activeProducts=[];
  let key=location.hash.slice(1),parts=key.split('/');
  const old=key.match(/^today-(shami|shukri)$/);
