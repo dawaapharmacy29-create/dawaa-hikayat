@@ -34,7 +34,7 @@ const link=(src,name,label)=>'<a class="download" data-prepared="1" href="'+esc(
 const warning=(msg,kind)=>msg?'<div class="review" role="note"><b>'+kind+'</b> '+esc(msg)+'</div>':'';
 const slotName=i=>['13','17','20'][i]||String(i+1);
 function rowsOf(batch,first=1){
- let n=first;return batch.products.flatMap(p=>{
+ let n=first;return live(batch).flatMap(p=>{
   const entries=[];
   const add=(file,type)=>entries.push({file,name:String(n++).padStart(2,'0')+'-'+p.code+'-'+type+'.'+file.split('.').at(-1),code:p.code});
   if(p.reel?.file)add(p.reel.file,'reel');
@@ -46,8 +46,9 @@ function product(p,i){
  const img='<button class="picture" aria-label="تكبير '+esc(t)+'" data-image="'+a+'"><img src="'+esc(fileURL(p.design))+'" alt="'+esc(t)+'" width="1080" height="1920" loading="'+(a<4?'eager':'lazy')+'" decoding="async"></button>';
  const dl=link(p.design,p.code+'-offer.webp','تحميل الصورة');
  const video=r?.file?'<div class="reel"><div class="by"><span>صاحب الريل</span><bdi>'+esc(r.by||'الاسم مش مذكور')+'</bdi></div>'+warning(r.review,'ملاحظة الريل')+'<div class="videoSlot"><button type="button" class="play" data-play="'+a+'" aria-label="تشغيل ريل '+p.code+'">'+icon('play')+'تشغيل الريل</button></div>'+link(r.file,p.code+'-reel.mp4','تحميل الريل')+'</div>':'';
- return '<article class="product" data-code="'+esc(p.code)+'"><h3>كود الصنف <bdi>'+esc(p.code)+'</bdi></h3>'+warning(p.review,'ملاحظة الصنف')+img+dl+video+'</article>'
+ return '<article class="product" data-code="'+esc(p.code)+'"><h3>كود الصنف <bdi>'+esc(p.code)+'</bdi></h3>'+warning(p.review,'ملاحظة الصنف')+img+dl+video+(screen==='today'?'<button class="soldout" data-soldout="'+esc(p.code)+'">'+icon('x')+'الصنف خلص</button>':'')+'</article>'
 }
+const live=t=>t.products.filter(p=>!Link.gone(p.code));
 const counters=ps=>count(ps.length,'صنف','أصناف')+' · '+count(ps.filter(p=>p.reel?.file).length,'ريل','ريلز');
 function branchControl(){
  return '<div class="switch" role="group" aria-label="اختيار الفرع">'+Object.entries(branches).map(([b,t])=>'<button data-branch="'+b+'" aria-pressed="'+(branch===b)+'">فرع '+t+'</button>').join('')+'</div>';
@@ -56,7 +57,7 @@ function textCard(title,text){
  return '<article class="textcard"><div><h3>'+esc(title)+'</h3>'+copyButton(text)+'</div><p>'+esc(text)+'</p></article>';
 }
 function showDay(){
- const isNow=screen==='today',d=day?.branches[branch],ps=d?.batches.flatMap(t=>t.products);
+ const isNow=screen==='today',d=day?.branches[branch],ps=d?.batches.flatMap(live);
  let heading='<div class="topline">'+branchControl();
  if(!isNow){
   const choices=plan.days.filter(d=>d.date!==iso);
@@ -65,15 +66,15 @@ function showDay(){
  heading+='</div>';
  if(!d){main.innerHTML=heading+'<section class="empty"><h1>مفيش عروض للنهارده في الملف</h1><p>الجدول من ٢٢ ديسمبر ٢٠٢٦ لحد ٤ يناير ٢٠٢٧.</p><a href="#next">شوف الأيام المتاحة</a></section>';return}
  const total=d.batches.map((t,i)=>'<button data-jump="'+i+'">'+icon('clock')+esc(t.time)+'</button>').join('');
- const status=isNow?'<div class="status"><button id="record" class="done" data-action="record">'+icon('check')+'تم النشر</button></div>':'';
+ const status=isNow?Link.header(d.batches.length):'';
  heading+='<section class="brief"><div><p class="date">'+icon('date')+esc(pretty(day.date))+'</p><h1>'+esc(d.title)+'</h1><p class="count">'+counters(ps)+'</p></div>'+status+'</section>';
  let acc=0;
  const batches=d.batches.map((t,i)=>{
-  const rows=rowsOf(t),mb=(rows.reduce((n,r)=>n+bytes[r.file],0)/1048576).toFixed(1);
-  const dl='<button class="primary" data-batch="'+i+'">'+icon('save')+'تحميل الدفعة</button>';
-  const h='<section class="batch" id="batch'+i+'"><div class="batchTitle"><div><h2>'+icon('clock')+esc(t.time)+'</h2><p>'+counters(t.products)+'</p></div><div class="batchLoad">'+dl+'<small>'+ar(mb)+' م.ب · ZIP</small></div></div><div class="items" style="--n:'+t.products.length+'">'+t.products.map((p,k)=>product(p,k+acc)).join('')+'</div></section>';acc+=t.products.length;return h
+  const rows=rowsOf(t),ls=live(t),mb=(rows.reduce((n,r)=>n+bytes[r.file],0)/1048576).toFixed(1);
+  const dl=ls.length?'<button class="primary" data-batch="'+i+'">'+icon('save')+'تحميل الدفعة</button>':'';
+  const h='<section class="batch" id="batch'+i+'"><div class="batchTitle"><div><h2>'+icon('clock')+esc(t.time)+'</h2><p>'+counters(ls)+'</p></div><div class="batchLoad">'+dl+(ls.length?'<small>'+ar(mb)+' م.ب · ZIP</small>':'')+'</div></div>'+Link.goneNote(t)+'<div class="items" style="--n:'+Math.max(ls.length,1)+'">'+(ls.map((p,k)=>product(p,k+acc)).join('')||'<p class="allGone">كل أصناف الدفعة دي خلصت.</p>')+'</div>'+(isNow?Link.batchFoot(i):'')+'</section>';acc+=ls.length;return h
  }).join('');
- const texts='<details id="texts"><summary>'+icon('file')+'نصوص اليوم <span>'+ar(d.captions.length)+'</span></summary><div class="textlist">'+d.captions.map(c=>textCard(c.title,c.text)).join('')+'</div></details>';
+ const texts='<details id="texts"><summary>'+icon('file')+'نصوص اليوم <span>'+ar(d.captions.length)+'</span></summary><div class="textlist">'+d.captions.map(c=>textCard(c.title,Link.caption(c))).join('')+'</div></details>';
  main.innerHTML=heading+'<div class="quick">'+total+'<button data-jump="texts">'+icon('copy')+'النصوص</button></div>'+texts+batches;
 }
 function serviceItems(){
@@ -126,11 +127,12 @@ async function render(){
 }
 function changeBranch(b){
  if(!Object.hasOwn(branches,b))return;
- branch=b;save('branch',b);
+ branch=b;save('branch',b);Link.changed();
  if(screen==='today'||screen==='services'){try{history.replaceState(null,'','#today-'+b)}catch{location.hash='today-'+b}}
  render()
 }
 async function bundle(el){
+ await Link.refresh(true);el=document.querySelector('[data-batch="'+el.dataset.batch+'"]');if(!el)return;
  const group=day.branches[branch].batches[+el.dataset.batch],rows=rowsOf(group),title=el.innerHTML;
  const name='Dawaa-'+day.date+'-'+branch+'-'+slotName(+el.dataset.batch)+'00.zip';
  el.disabled=true;const zip=storyZip();let i=0;
@@ -163,6 +165,7 @@ document.addEventListener('click',e=>{
   btn.replaceWith(v);v.play().catch(()=>{if(v.isConnected)notify('اضغط تشغيل على الفيديو.')})
  }
  else if(d.batch!=null)bundle(btn);
+ else if(Link.click(btn))return;
  else if(d.tab)location.hash='services/'+d.tab;
  else if(d.service)openService(+d.service)
 });
@@ -171,7 +174,7 @@ async function boot(){
   const load=f=>fetch(f,{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error(f);return r.json()});
   [plan,bytes]=await Promise.all([load('brand-days.json'),load('sizes.json')]);
   if(!plan.days?.length)throw Error();
-  render();window.addEventListener('hashchange',render);
+  await Link.start();render();window.addEventListener('hashchange',render);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&getDay()!==iso)location.reload()});
  }catch(e){console.error(e);main.innerHTML='<div class="empty"><p>الجدول ما فتحش. راجع الاتصال وحاول تاني.</p><button class="primary" onclick="location.reload()">إعادة المحاولة</button></div>'}
 }
