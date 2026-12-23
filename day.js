@@ -58,7 +58,7 @@ function textCard(title,text){
 }
 function showDay(){
  const isNow=screen==='today',d=day?.branches[branch],ps=d?.batches.flatMap(live);
- let heading=(isNow?'<button type="button" class="guide" data-guide>'+icon('video')+'<span>شرح نشر الاستوريز</span><small>دقيقة ونص</small></button>':'')+'<div class="topline">'+branchControl();
+ let heading=(isNow?'<button type="button" class="guide" data-guide>'+icon('video')+'<span>شرح نشر الاستوريز</span><small>دقيقة ونص</small></button>':'')+Find.button+'<div class="topline">'+branchControl();
  if(!isNow){
   const choices=plan.days.filter(d=>d.date!==iso);
   heading+='<label class="pick">'+icon('date')+'<select id="dateChoice" aria-label="اختار اليوم">'+choices.map(d=>'<option '+(d.date===day?.date?'selected ':'')+'value="'+d.date+'">'+esc(pretty(d.date))+(d.date<iso?' · فات':'')+'</option>').join('')+'</select></label>'
@@ -124,7 +124,7 @@ async function render(){
  else{
   showDay()
  }
- window.scrollTo(0,0)
+ window.scrollTo(0,0);Find.land()
 }
 function changeBranch(b){
  if(!Object.hasOwn(branches,b))return;
@@ -165,6 +165,7 @@ document.addEventListener('click',e=>{
   const p=activeProducts[+d.play],v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='none';v.setAttribute('aria-label','ريل '+p.code);v.src=fileURL(p.reel.file);
   btn.replaceWith(v);v.play().catch(()=>{if(v.isConnected)notify('اضغط تشغيل على الفيديو.')})
  }
+ else if(d.find!=null)Find.open();
  else if(d.guide!=null)openView('شرح نشر الاستوريز','<video controls playsinline autoplay muted src="guide/stories-guide.mp4" poster="guide/stories-guide.jpg" aria-label="فيديو شرح نشر الاستوريز، من غير صوت"></video>');
  else if(d.batch!=null)bundle(btn);
  else if(Link.click(btn))return;
