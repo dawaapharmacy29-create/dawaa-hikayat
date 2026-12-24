@@ -1,0 +1,131 @@
+'use strict';
+// Live link with the management app: who the doctor is, what ran out, and which batches were published.
+const Link=(()=>{
+ const blank={linked:false,doctors:[],stock_out:[],marked_out:[],published:[]};
+ let state=blank,online=false,version=0,me={};
+ const NOLINK='افتح الموقع من لينك الفرع اللي المدير بعته، وساعتها أسماء الدكاترة هتظهرلك.';
+ const ERR={link:NOLINK,doctor:'الاسم ده مش من دكاترة الفرع دلوقتي. حدّث الصفحة.',plan:'الدفعة دي مش في جدول النهارده. حدّث الصفحة.',owner:'الدكتور اللي سجّل النشر بس هو اللي يقدر يرجع فيه.'};
+ const store={get(){try{return JSON.parse(sessionStorage.getItem('dawaa.me')||'{}')}catch{return {}}},set(v){try{sessionStorage.setItem('dawaa.me',JSON.stringify(v))}catch{}}};
+ me=store.get();
+ // The branch link carries its private key after the #, which browsers never send to the site itself.
+ const key=()=>read('link.'+branch);
+ function take(){
+  const m=/^#k=(shami|shukri)\.([0-9a-f]{24})$/.exec(location.hash);if(!m)return false;
+  branch=m[1];save('branch',branch);save('link.'+branch,m[2]);
+  try{history.replaceState(null,'','#today-'+branch)}catch{}
+  return true
+ }
+ async function rpc(name,args){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
+  try{
+   const r=await fetch(DAWAA_API.url+'/rest/v1/rpc/'+name,{method:'POST',signal:c.signal,cache:'no-store',headers:{'Content-Type':'application/json',apikey:DAWAA_API.key},body:JSON.stringify(args)});
+   if(!r.ok)throw Error('http '+r.status);return await r.json()
+  }finally{clearTimeout(t)}
+ }
+ const doctor=()=>me.branch===branch&&state.doctors.find(d=>d.id===me.id)?me:null;
+ const marked=code=>state.marked_out.find(m=>m.code===code);
+ const gone=code=>state.stock_out.includes(code)||!!marked(code);
+ // A gift offer needs both products, so it goes when either one runs out.
+ const out=p=>gone(p.code)||(!!p.gift&&gone(p.gift));
+ // The one or two products behind a card.
+ const items=p=>!p.gift?[p]:p.gift===p.code?[{code:p.code,name:p.mainName}]:[{code:p.code,name:p.mainName},{code:p.gift,name:p.giftName}];
+ const sig=()=>JSON.stringify([online,state]);
+ // A redraw would stop a playing reel, an open window or a download that is being prepared.
+ const busy=()=>!!document.querySelector('dialog[open],[data-batch]:disabled,.fileStatus a')||[...document.querySelectorAll('video')].some(v=>!v.paused);
+ function redraw(){
+  if(screen==='services'||!plan)return;
+  const y=scrollY,open=$('texts')?.open;messages=[];activeProducts=[];screen==='gifts'?showGifts():showDay();
+  if(open&&$('texts'))$('texts').open=true;window.scrollTo(0,y)
+ }
+ let drawn='';
+ function draw(force){if(sig()===drawn||(!force&&busy()))return;drawn=sig();redraw()}
+ async function refresh(force){
+  if(TRIAL)return;
+  const v=++version,b=branch;
+  try{const s=await rpc('campaign_site_state_v2',{p_branch:b,p_key:key()});if(v!==version||b!==branch)return;if(!s.ok)throw Error();state=s;online=true}
+  catch{if(v!==version)return;online=false}
+  draw(force)
+ }
+ function changed(){state=blank;online=false;drawn='';refresh(true)}
+ async function start(){
+  take();
+  await refresh(true);drawn=sig();
+  setInterval(()=>{if(!document.hidden)refresh()},60000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
+ }
+ async function act(who,action,extra={}){
+  const v=++version,b=branch;let s;
+  try{s=await rpc('campaign_site_action_v2',{p_branch:b,p_key:key(),p_staff:who.id,p_action:action,...extra})}
+  catch{return 'التسجيل ماكملش. راجع النت وجرّب تاني.'}
+  if(!s.ok)return ERR[s.error]||'حصلت مشكلة. جرّب تاني.';
+  me={id:who.id,name:who.name,branch:b};store.set(me);
+  if(b===branch){if(v===version){state=s;online=true;draw(true)}else await refresh(true)}
+  return ''
+ }
+ // While the app cannot be reached, a published batch is reported on WhatsApp.
+ function whatsapp(i){
+  const d=day.branches[branch];
+  $('teamTitle').textContent='دفعة '+d.batches[i].time;
+  body.innerHTML='<form id="doneForm"><p>مفيش اتصال بالتطبيق دلوقتي، فالتسجيل هيبقى رسالة على جروب الفريق.</p><label>اسم الدكتور<input id="doctor" autocomplete="name" maxlength="60" required></label><button class="primary">'+icon('share')+'افتح واتساب</button></form>';
+  $('doctor').value=read('doctor');
+  $('doneForm').onsubmit=e=>{e.preventDefault();const n=$('doctor').value.trim();if(!n)return $('doctor').focus();save('doctor',n);window.open('https://wa.me/?text='+encodeURIComponent('✅ تم نشر دفعة '+d.batches[i].time+'\n'+pretty(day.date)+'\nالفرع: '+branches[branch]+'\nالدكتور: '+n+'\nالساعة: '+clock(Date.now())),'_blank','noopener');closeMenu()};
+  menu.showModal()
+ }
+ // Every record starts with the doctor pressing their own name, because the branch phone is shared.
+ const bare=n=>n.trim().replace(/^د\s*[\/.]?\s+|^د[\/.]\s*/,'');
+ const fold=s=>s.replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/\s+/g,' ').trim();
+ function say(title,text){$('teamTitle').textContent=title;body.innerHTML='<p>'+text+'</p>';menu.showModal()}
+ function pick(title,text,run){
+  if(!online)return say(title,'مفيش اتصال بالتطبيق دلوقتي. راجع النت وجرّب تاني.');
+  if(!state.linked)return say(title,NOLINK);
+  if(!state.doctors.length)return say(title,'مفيش دكاترة متسجلين في الفرع ده في التطبيق. كلّم المدير.');
+  const list=state.doctors.map(d=>({...d,bare:bare(d.name)})).sort((a,b)=>a.bare.localeCompare(b.bare,'ar'));
+  $('teamTitle').textContent=title;
+  body.innerHTML='<p>'+text+'</p><input id="whoFind" type="search" autocomplete="off" placeholder="ابحث عن اسمك" aria-label="ابحث عن اسمك"><div id="whoList" class="names"></div><p id="teamMsg" role="alert"></p>';
+  const show=()=>{const q=fold(bare($('whoFind').value));$('whoList').innerHTML=list.filter(d=>fold(d.bare).includes(q)).map(d=>'<button type="button" data-pick="'+esc(d.id)+'">د/ '+esc(d.bare)+'</button>').join('')||'<p>الاسم ده مش في فرع '+branches[branch]+'. لو ناقص، كلّم المدير.</p>'};
+  $('whoFind').oninput=show;show();
+  $('whoList').onclick=async e=>{
+   const b=e.target.closest('[data-pick]');if(!b)return;e.stopPropagation();
+   const all=[...body.querySelectorAll('button,input')],old=b.textContent;
+   all.forEach(x=>x.disabled=true);b.textContent='بنسجّل…';$('teamMsg').textContent='';
+   const err=await run(list.find(d=>d.id===b.dataset.pick));
+   if(!b.isConnected)return;
+   if(err){all.forEach(x=>x.disabled=false);b.textContent=old;$('teamMsg').textContent=err;return}
+   closeMenu();redraw()
+  };
+  menu.showModal()
+ }
+ const time=i=>day.branches[branch].batches[i].time;
+ const find=code=>(screen==='gifts'?gifts():[...day.branches[branch].batches.flatMap(t=>t.products),...(day.branches[branch].more||[])]).flatMap(items).find(p=>p.code===code);
+ function click(btn){
+  const d=btn.dataset;
+  if(d.publish!=null){
+   const i=+d.publish;if(!online){whatsapp(i);return true}
+   pick('تم نشر دفعة '+time(i),'لو كل صور وريلز الدفعة نزلت على حالات فرع '+branches[branch]+'، دوس على اسمك عشان تتسجل.',async who=>{
+    const e=await act(who,'publish',{p_slot:i});if(e)return e;
+    const p=state.published.find(p=>p.slot===i);notify(p&&p.by!==who.name?'الدفعة متسجلة قبل كده باسم '+p.by+'.':'اتسجّلت باسم '+who.name+'.')})
+  }
+  else if(d.unpublish!=null){if(doctor())act(me,'unpublish',{p_slot:+d.unpublish}).then(e=>notify(e||'اتلغى تسجيل الدفعة.'))}
+  else if(d.soldout){const p=find(d.soldout);pick('الصنف خلص؟','<b>'+esc(p.name||p.code)+'</b><br>هيتشال من فرع '+branches[branch]+' ومن تحميل الدفعة. لو نزّلت الاستوري بتاعته، امسحها. دوس على اسمك للتأكيد.',async who=>{const e=await act(who,'sold_out',{p_product:p.code});if(!e)notify('الصنف اتشال من الفرع.');return e})}
+  else if(d.back){const p=find(d.back);pick('الصنف رجع؟','<b>'+esc(p?.name||d.back)+'</b><br>هيظهر تاني في فرع '+branches[branch]+'. دوس على اسمك للتأكيد.',async who=>{const e=await act(who,'back',{p_product:d.back});if(!e)notify('الصنف رجع.');return e})}
+  else return false;
+  return true
+ }
+ function header(n){
+  if(TRIAL)return '';
+  return '<div class="status"><span class="progress">اتنشر '+ar(state.published.length)+' من '+ar(n)+' دفعات</span></div>'
+ }
+ function goneNote(t){
+  const list=t.products.flatMap(items).filter((p,i,a)=>gone(p.code)&&a.findIndex(q=>q.code===p.code)===i);if(!list.length)return '';
+  return '<div class="goneNote">'+list.map(p=>{const m=marked(p.code);return '<div><span>خلص: <b>'+esc(p.name||p.code)+'</b></span>'+(m&&screen==='today'&&!state.stock_out.includes(p.code)?'<button data-back="'+esc(p.code)+'">رجّعه</button>':'')+'</div>'}).join('')+'</div>'
+ }
+ function batchFoot(i){
+  if(TRIAL)return '<p class="offline" role="note">نسخة تجربة: زر "تم النشر" وزر "خلص" بيظهروا على موقع الدكاترة بس.</p>';
+  if(!online)return '<p class="offline" role="note">مفيش اتصال بالتطبيق، فالأصناف اللي خلصت ممكن تكون لسه ظاهرة. راجع المتاح قبل النشر.</p><div class="batchFoot"><button class="done" data-publish="'+i+'">'+icon('check')+'تم نشر الدفعة</button></div>';
+  const p=state.published.find(p=>p.slot===i),who=doctor();
+  if(!state.linked&&!p)return '<p class="offline" role="note">'+NOLINK+'</p>';
+  return '<div class="batchFoot">'+(p?'<span class="published">'+icon('check')+'اتنشرت · '+(p.by?esc(p.by)+' · ':'')+clock(p.at)+'</span>'+(who&&who.name===p.by?'<button class="undo" data-unpublish="'+i+'">تراجع</button>':''):'<button class="done" data-publish="'+i+'">'+icon('check')+'تم نشر الدفعة</button>')+'</div>'
+ }
+ function caption(c){return c.lines?c.text.split('\n').filter((l,n)=>!c.lines[n]||![].concat(c.lines[n]).some(gone)).join('\n'):c.text}
+ return {take,gone,out,items,refresh,changed,start,click,header,goneNote,batchFoot,caption}
+})();
