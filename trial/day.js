@@ -38,7 +38,8 @@ function rowsOf(batch,first=1){
   const entries=[];
   const add=(file,type)=>entries.push({file,name:String(n++).padStart(2,'0')+'-'+p.code+'-'+type+'.'+file.split('.').at(-1),code:p.code});
   if(p.reel?.file&&!reels.has(p.reel.file)){reels.add(p.reel.file);add(p.reel.file,'reel')}
-  add(p.design,p.gift?'gift':'offer');return entries;
+  // A joined bundle video already holds the offer, so it is the whole story.
+  if(!p.reel?.duo)add(p.design,p.gift?'gift':'offer');return entries;
  })
 }
 // Prices of an offer: on its own (20% off or a pack price) and with its gift when the branch has one.
@@ -57,8 +58,8 @@ function product(p,i){
  const a=activeProducts.push(p)-1,r=p.reel,t='عرض الصنف '+p.code;
  const img='<button class="picture" aria-label="تكبير '+esc(t)+'" data-image="'+a+'"><img src="'+esc(fileURL(p.design))+'" alt="'+esc(t)+'" width="1080" height="1920" loading="'+(a<4?'eager':'lazy')+'" decoding="async"></button>';
  const dl=link(p.design,p.code+(p.gift?'-gift.webp':'-offer.webp'),'تحميل الصورة');
- const video=r?.file?'<div class="reel"><div class="by"><span>صاحب الريل</span><bdi>'+esc(r.by||'الاسم مش مذكور')+'</bdi></div>'+warning(r.review,'ملاحظة الريل')+'<div class="videoSlot"><button type="button" class="play" data-play="'+a+'" aria-label="تشغيل ريل '+p.code+'">'+icon('play')+'تشغيل الريل</button></div>'+link(r.file,p.code+'-reel.mp4','تحميل الريل')+'</div>':'';
- return '<article class="product'+(p.gift?' gift':'')+'" data-code="'+esc(p.code+(p.gift?'+'+p.gift:''))+'"><h3>'+(p.gift?(screen==='gifts'?'هدية':'هدية اليوم')+' <bdi>'+esc(p.code)+' + '+esc(p.gift):'كود الصنف <bdi>'+esc(p.code))+'</bdi></h3>'+deal(p)+(p.why?'<div class="why"><b>قول للعميل</b><p>'+esc(p.why)+'</p>'+(p.how?'<ul><li><span>'+esc(p.how[0])+'</span>'+esc(p.mainName)+'</li><li><span>'+esc(p.how[1])+'</span>'+esc(p.giftName)+'</li></ul>':'')+'</div>':'')+warning(p.review,'ملاحظة الصنف')+img+dl+video+(!TRIAL&&(screen==='today'||screen==='gifts')?Link.items(p).map(x=>'<button class="soldout" data-soldout="'+esc(x.code)+'">'+icon('x')+esc(p.gift?x.name:'الصنف')+' خلص</button>').join(''):'')+'</article>'
+ const video=r?.file?'<div class="reel"><div class="by"><span>'+(r.duo?'أصحاب الريلز':'صاحب الريل')+'</span><bdi>'+esc(r.by||'الاسم مش مذكور')+'</bdi></div>'+warning(r.review,'ملاحظة الريل')+'<div class="videoSlot"><button type="button" class="play'+(r.cover?' cover':'')+'" data-play="'+a+'" aria-label="تشغيل ريل '+p.code+'">'+(r.cover?'<img src="'+esc(fileURL(r.cover))+'" alt="غلاف الفيديو" width="720" height="1280" loading="'+(a<4?'eager':'lazy')+'" decoding="async"><span>'+icon('play')+'</span>':icon('play')+'تشغيل الريل')+'</button></div>'+link(r.file,p.code+'-reel.mp4',r.duo?'تحميل فيديو الاستوري':'تحميل الريل')+'</div>':'';
+ return '<article class="product'+(p.gift?' gift':'')+'" data-code="'+esc(p.code+(p.gift?'+'+p.gift:''))+'"><h3>'+(p.gift?(screen==='gifts'?'هدية':'هدية اليوم')+' <bdi>'+esc(p.code)+' + '+esc(p.gift):'كود الصنف <bdi>'+esc(p.code))+'</bdi></h3>'+deal(p)+(p.why?'<div class="why"><b>قول للعميل</b><p>'+esc(p.why)+'</p>'+(p.how?'<ul><li><span>'+esc(p.how[0])+'</span>'+esc(p.mainName)+'</li><li><span>'+esc(p.how[1])+'</span>'+esc(p.giftName)+'</li></ul>':'')+'</div>':'')+warning(p.review,'ملاحظة الصنف')+(r?.duo?video+'<details class="still"><summary>صورة العرض للبوست</summary>'+img+dl+'</details>':img+dl+video)+(!TRIAL&&(screen==='today'||screen==='gifts')?Link.items(p).map(x=>'<button class="soldout" data-soldout="'+esc(x.code)+'">'+icon('x')+esc(p.gift?x.name:'الصنف')+' خلص</button>').join(''):'')+'</article>'
 }
 const live=t=>t.products.filter(p=>!Link.out(p));
 const counters=ps=>(ps.some(p=>p.gift)?count(ps.length,'عرض','عروض'):count(ps.length,'صنف','أصناف'))+' · '+count(ps.filter(p=>p.reel?.file).length,'ريل','ريلز');

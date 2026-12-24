@@ -30,3 +30,5 @@ dialog{border:0;border-radius:18px;padding:0;width:min(94%,520px);max-width:94%;
 .moreBox{margin:26px 0 0;border:1px solid var(--line);background:white;border-radius:13px;overflow:hidden}.moreBox>p,.moreBox>.goneNote{margin:0 16px 12px;color:var(--sub)}.moreBox>.items{padding:0 14px 16px}
 .trialBar{background:#ffe08a;color:#3b2a00;text-align:center;padding:9px 14px;font-weight:700;font-size:.95rem}
 @media(max-width:950px){.batch .items[style="--n:1"]{grid-template-columns:minmax(0,420px)}}
+.play.cover{position:relative;padding:0;overflow:hidden;background:none;display:block}.play.cover img{display:block;width:100%;height:auto}.play.cover span{position:absolute;left:12px;bottom:12px;width:56px;height:56px;border-radius:50%;background:#083e43ee;display:grid;place-items:center;border:2px solid #fff}.play.cover svg{width:30px;height:30px}
+.still{border-top:1px solid var(--line);margin-top:6px}.still summary{padding-inline:4px;font-size:.93rem}
