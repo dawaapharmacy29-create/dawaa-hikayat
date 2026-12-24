@@ -1,7 +1,7 @@
 'use strict';
 let bytes={},plan,day=null,screen='today',tab='reels',messages=[],activeProducts=[],pending=0,toastTimer;
 const view=$('viewer'), main=$('main'), modes={reels:'ريلز',posts:'بوستات',stories:'ستوري',replies:'ردود واتساب'};
-const controls={today:'النهارده',next:'الأيام الجاية',services:'الخدمات والردود'};
+const controls={today:'النهارده',next:'الأيام الجاية',gifts:'كل الهدايا',services:'الخدمات والردود'};
 const featured=[59,63,64,70,1,54,62,52,67,68,69,71,72,73,74,75,76,53,55,56,57,58,60,61,65,66];
 const posts=[...featured.map(id=>catalog.posts.find(p=>p.id===id)),...catalog.posts.filter(p=>!featured.includes(p.id))];
 const count=(n,word,plural)=>ar(n)+' '+(n>=3&&n<=10?plural:word);
@@ -34,22 +34,35 @@ const link=(src,name,label)=>'<a class="download" data-prepared="1" href="'+esc(
 const warning=(msg,kind)=>msg?'<div class="review" role="note"><b>'+kind+'</b> '+esc(msg)+'</div>':'';
 const slotName=i=>['13','17','20'][i]||String(i+1);
 function rowsOf(batch,first=1){
- let n=first;return live(batch).flatMap(p=>{
+ let n=first;const reels=new Set;return live(batch).flatMap(p=>{
   const entries=[];
   const add=(file,type)=>entries.push({file,name:String(n++).padStart(2,'0')+'-'+p.code+'-'+type+'.'+file.split('.').at(-1),code:p.code});
-  if(p.reel?.file)add(p.reel.file,'reel');
-  add(p.design,'offer');return entries;
+  if(p.reel?.file&&!reels.has(p.reel.file)){reels.add(p.reel.file);add(p.reel.file,'reel')}
+  // A joined bundle video already holds the offer, so it is the whole story.
+  if(!p.reel?.duo)add(p.design,p.gift?'gift':'offer');return entries;
  })
+}
+// Prices of an offer: on its own (20% off or a pack price) and with its gift when the branch has one.
+const dayName=date=>new Intl.DateTimeFormat('ar-EG',{timeZone:tz,weekday:'long',day:'numeric',month:'long'}).format(new Date(date+'T12:00:00Z'));
+const gifts=()=>plan.gifts?.[branch]||[];
+function deal(p){
+ const was=n=>' <s>'+n+'</s>',box=s=>'<div class="deal">'+s+'</div>';
+ if(p.gift)return box('<b>الاتنين بـ'+p.price+' جنيه'+was(p.was)+'</b><span>لوحده: <strong>'+p.alone+'</strong> جنيه ('+(p.pack?'عرض <bdi>'+esc(p.pack)+'</bdi>':'خصم 20%')+')</span><small>الهدية من غير خصم تاني</small>');
+ if(!p.now)return '';
+ let html=p.pack?'<b>'+p.now+' جنيه</b><span>عرض <bdi>'+esc(p.pack)+'</bdi></span>':'<b>لوحده بـ'+p.now+' جنيه'+was(p.was)+'</b><span>بعد خصم 20%</span>';
+ const seen=new Set;
+ for(const q of gifts()){if(q.code!==p.code||seen.has(q.gift)||Link.out(q))continue;seen.add(q.gift);html+='<span class="withGift">مع هدية '+esc(q.giftName)+': <strong>'+q.price+'</strong> جنيه</span>'}
+ return box(html)
 }
 function product(p,i){
  const a=activeProducts.push(p)-1,r=p.reel,t='عرض الصنف '+p.code;
  const img='<button class="picture" aria-label="تكبير '+esc(t)+'" data-image="'+a+'"><img src="'+esc(fileURL(p.design))+'" alt="'+esc(t)+'" width="1080" height="1920" loading="'+(a<4?'eager':'lazy')+'" decoding="async"></button>';
- const dl=link(p.design,p.code+'-offer.webp','تحميل الصورة');
- const video=r?.file?'<div class="reel"><div class="by"><span>صاحب الريل</span><bdi>'+esc(r.by||'الاسم مش مذكور')+'</bdi></div>'+warning(r.review,'ملاحظة الريل')+'<div class="videoSlot"><button type="button" class="play" data-play="'+a+'" aria-label="تشغيل ريل '+p.code+'">'+icon('play')+'تشغيل الريل</button></div>'+link(r.file,p.code+'-reel.mp4','تحميل الريل')+'</div>':'';
- return '<article class="product" data-code="'+esc(p.code)+'"><h3>كود الصنف <bdi>'+esc(p.code)+'</bdi></h3>'+warning(p.review,'ملاحظة الصنف')+img+dl+video+(screen==='today'?'<button class="soldout" data-soldout="'+esc(p.code)+'">'+icon('x')+'الصنف خلص</button>':'')+'</article>'
+ const dl=link(p.design,p.code+(p.gift?'-gift.webp':'-offer.webp'),'تحميل الصورة');
+ const video=r?.file?'<div class="reel"><div class="by"><span>'+(r.duo?'أصحاب الريلز':'صاحب الريل')+'</span><bdi>'+esc(r.by||'الاسم مش مذكور')+'</bdi></div>'+warning(r.review,'ملاحظة الريل')+'<div class="videoSlot"><button type="button" class="play'+(r.cover?' cover':'')+'" data-play="'+a+'" aria-label="تشغيل ريل '+p.code+'">'+(r.cover?'<img src="'+esc(fileURL(r.cover))+'" alt="غلاف الفيديو" width="720" height="1280" loading="'+(a<4?'eager':'lazy')+'" decoding="async"><span>'+icon('play')+'</span>':icon('play')+'تشغيل الريل')+'</button></div>'+link(r.file,p.code+'-reel.mp4',r.duo?'تحميل فيديو الاستوري':'تحميل الريل')+'</div>':'';
+ return '<article class="product'+(p.gift?' gift':'')+'" data-code="'+esc(p.code+(p.gift?'+'+p.gift:''))+'"><h3>'+(p.gift?(screen==='gifts'?'هدية':'هدية اليوم')+' <bdi>'+esc(p.code)+' + '+esc(p.gift):'كود الصنف <bdi>'+esc(p.code))+'</bdi></h3>'+deal(p)+(p.why?'<div class="why"><b>قول للعميل</b><p>'+esc(p.why)+'</p>'+(p.how?'<ul><li><span>'+esc(p.how[0])+'</span>'+esc(p.mainName)+'</li><li><span>'+esc(p.how[1])+'</span>'+esc(p.giftName)+'</li></ul>':'')+'</div>':'')+warning(p.review,'ملاحظة الصنف')+(r?.duo?video+'<details class="still"><summary>صورة العرض للبوست</summary>'+img+dl+'</details>':img+dl+video)+(!TRIAL&&(screen==='today'||screen==='gifts')?Link.items(p).map(x=>'<button class="soldout" data-soldout="'+esc(x.code)+'">'+icon('x')+esc(p.gift?x.name:'الصنف')+' خلص</button>').join(''):'')+'</article>'
 }
-const live=t=>t.products.filter(p=>!Link.gone(p.code));
-const counters=ps=>count(ps.length,'صنف','أصناف')+' · '+count(ps.filter(p=>p.reel?.file).length,'ريل','ريلز');
+const live=t=>t.products.filter(p=>!Link.out(p));
+const counters=ps=>(ps.some(p=>p.gift)?count(ps.length,'عرض','عروض'):count(ps.length,'صنف','أصناف'))+' · '+count(ps.filter(p=>p.reel?.file).length,'ريل','ريلز');
 function branchControl(){
  return '<div class="switch" role="group" aria-label="اختيار الفرع">'+Object.entries(branches).map(([b,t])=>'<button data-branch="'+b+'" aria-pressed="'+(branch===b)+'">فرع '+t+'</button>').join('')+'</div>';
 }
@@ -74,8 +87,16 @@ function showDay(){
   const dl=ls.length?'<button class="primary" data-batch="'+i+'">'+icon('save')+'تحميل الدفعة</button>':'';
   const h='<section class="batch" id="batch'+i+'"><div class="batchTitle"><div><h2>'+icon('clock')+esc(t.time)+'</h2><p>'+counters(ls)+'</p></div><div class="batchLoad">'+dl+(ls.length?'<small>'+ar(mb)+' م.ب · ZIP</small>':'')+'</div></div>'+Link.goneNote(t)+'<div class="items" style="--n:'+Math.max(ls.length,1)+'">'+(ls.map((p,k)=>product(p,k+acc)).join('')||'<p class="allGone">كل أصناف الدفعة دي خلصت.</p>')+'</div>'+(isNow?Link.batchFoot(i):'')+'</section>';acc+=ls.length;return h
  }).join('');
- const texts='<details id="texts"><summary>'+icon('file')+'نصوص اليوم <span>'+ar(d.captions.length)+'</span></summary><div class="textlist">'+d.captions.map(c=>textCard(c.title,Link.caption(c))).join('')+'</div></details>';
- main.innerHTML=heading+'<div class="quick">'+total+'<button data-jump="texts">'+icon('copy')+'النصوص</button></div>'+texts+batches;
+ const extra=(d.more||[]).filter(p=>!Link.out(p)),rest=d.more?.length?'<details id="batchmore" class="moreBox"><summary>'+icon('grid')+'عروض تانية متاحة <span>'+ar(extra.length)+'</span></summary><p>مش للنشر. اعرضها على العميل لو سأل عنها.</p>'+Link.goneNote({products:d.more})+'<div class="items">'+extra.map(p=>product(p,9)).join('')+'</div></details>':'';
+ const texts='<details id="texts"><summary>'+icon('file')+'نصوص اليوم <span>'+ar(d.captions.filter(c=>Link.caption(c).trim()).length)+'</span></summary><div class="textlist">'+d.captions.map(c=>[c.title,Link.caption(c)]).filter(c=>c[1].trim()).map(c=>textCard(...c)).join('')+'</div></details>';
+ main.innerHTML=heading+'<div class="quick">'+total+'<button data-jump="texts">'+icon('copy')+'النصوص</button></div>'+texts+batches+rest;
+}
+// Every gift offer of the branch, open on any day of the campaign.
+const kinds={all:'الكل',skin:'البشرة',hair:'الشعر',sun:'واقي الشمس',body:'الجسم'};let kind='all';
+const giftText=p=>'اشتري '+p.mainName+' وخد '+p.giftName+' هدية 🎁\n'+(p.why?p.why+'.\n':'')+'الاتنين بـ'+p.price+' جنيه بدل '+p.was+'.\nالكمية محدودة. ابعتلنا هنا ونحجزهولك.';
+function showGifts(){
+ const all=gifts().filter(p=>!Link.out(p)),list=all.filter(p=>kind==='all'||p.cat===kind);
+ main.innerHTML=Find.button+'<div class="topline">'+branchControl()+'</div><section class="brief"><div><h1>كل الهدايا</h1><p class="count">'+count(all.length,'عرض','عروض')+' · علبة والتانية هدية</p><p class="giftDates">من السبت ٢٦ ديسمبر لحد ٤ يناير، أو لحد نفاد الكمية. تقدر تعرضها على العميل في أي يوم.</p></div></section><div class="kinds" role="group" aria-label="نوع الأصناف">'+Object.entries(kinds).map(([k,t])=>'<button data-kind="'+k+'" aria-pressed="'+(k===kind)+'">'+t+' <span>'+ar(k==='all'?all.length:all.filter(p=>p.cat===k).length)+'</span></button>').join('')+'</div><div class="items allGifts">'+(list.map((p,i)=>product(p,i).replace('</article>',copyButton(giftText(p),'نسخ نص العرض')+'</article>')).join('')||'<p class="allGone">مفيش هدايا متاحة هنا دلوقتي.</p>')+'</div>'
 }
 function serviceItems(){
  const area=$('serviceGrid');let html='';
@@ -121,6 +142,7 @@ async function render(){
  document.title=controls[screen]+' | صيدليات دواء';
  document.querySelectorAll('nav a').forEach(a=>a.dataset.page===screen?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  if(screen==='services'){tab=Object.hasOwn(modes,parts[1])?parts[1]:'reels';showServices();if(legacy)openService(+legacy[2])}
+ else if(screen==='gifts')showGifts();
  else{
   showDay()
  }
@@ -129,7 +151,7 @@ async function render(){
 function changeBranch(b){
  if(!Object.hasOwn(branches,b))return;
  branch=b;save('branch',b);Link.changed();
- if(screen==='today'||screen==='services'){try{history.replaceState(null,'','#today-'+b)}catch{location.hash='today-'+b}}
+ if(screen!=='next'){try{history.replaceState(null,'','#today-'+b)}catch{location.hash='today-'+b}}
  render()
 }
 async function bundle(el){
@@ -160,11 +182,12 @@ document.addEventListener('click',e=>{
   if(d.jump==='texts')$('texts').open=true;
   $(d.jump==='texts'?'texts':'batch'+d.jump).scrollIntoView({block:'start'})
  }
- else if(d.image!=null){const p=activeProducts[+d.image];openView('كود الصنف '+p.code,'<img src="'+esc(fileURL(p.design))+'" alt="صورة العرض"><div class="actions">'+link(p.design,p.code+'-offer.webp','تحميل الصورة')+'</div>')}
+ else if(d.image!=null){const p=activeProducts[+d.image];openView('كود الصنف '+p.code,'<img src="'+esc(fileURL(p.design))+'" alt="صورة العرض"><div class="actions">'+link(p.design,p.code+(p.gift?'-gift.webp':'-offer.webp'),'تحميل الصورة')+'</div>')}
  else if(d.play!=null){
   const p=activeProducts[+d.play],v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='none';v.setAttribute('aria-label','ريل '+p.code);v.src=fileURL(p.reel.file);
   btn.replaceWith(v);v.play().catch(()=>{if(v.isConnected)notify('اضغط تشغيل على الفيديو.')})
  }
+ else if(d.kind){kind=d.kind;messages=[];activeProducts=[];showGifts()}
  else if(d.find!=null)Find.open();
  else if(d.guide!=null)openView('شرح نشر الاستوريز','<video controls playsinline autoplay muted src="guide/stories-guide.mp4" poster="guide/stories-guide.jpg" aria-label="فيديو شرح نشر الاستوريز، من غير صوت"></video>');
  else if(d.batch!=null)bundle(btn);
@@ -178,6 +201,6 @@ async function boot(){
   [plan,bytes]=await Promise.all([load('brand-days.json'),load('sizes.json')]);
   if(!plan.days?.length)throw Error();
   await Link.start();render();window.addEventListener('hashchange',render);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&getDay()!==iso)location.reload()});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&siteDay()!==iso)location.reload()});
  }catch(e){console.error(e);main.innerHTML='<div class="empty"><p>الجدول ما فتحش. راجع الاتصال وحاول تاني.</p><button class="primary" onclick="location.reload()">إعادة المحاولة</button></div>'}
 }

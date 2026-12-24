@@ -8,5 +8,7 @@ const ar=n=>String(n).replace(/[0-9]/g,c=>'٠١٢٣٤٥٦٧٨٩'[c]);
  const clock=t=>new Intl.DateTimeFormat('ar-EG',{timeZone:tz,hour:'numeric',minute:'2-digit'}).format(new Date(t));
  const read=k=>{try{return localStorage.getItem('dawaa.'+k)||''}catch{return ''}};
  const save=(k,val)=>{try{localStorage.setItem('dawaa.'+k,val)}catch{}};
+ // The trial copy opens on its first day until that day comes.
+ const TRIAL=window.DAWAA_TRIAL||'',siteDay=()=>TRIAL>getDay()?TRIAL:getDay();
 
-let branch=read('branch')==='shukri'?'shukri':'shami',iso=getDay(),list,session=null,off=false;
+let branch=read('branch')==='shukri'?'shukri':'shami',iso=siteDay(),list,session=null,off=false;

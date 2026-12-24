@@ -5,15 +5,22 @@ const Find=(()=>{
  const digits=s=>s.replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
  const fold=s=>digits(String(s)).toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
  let index,term='',goal=null;
+ const textOf=p=>{
+  const brand=p.name.split(' - ').pop(),alias=Object.keys(brands).filter(k=>brand.startsWith(k)).map(k=>brands[k]).join(' ');
+  return fold(p.name+' '+alias+(p.gift?' '+p.gift+' هديه باندل':'')+(/واقي شمس|spf/i.test(p.name)?' واقي شمس صن بلوك صن سكرين':''))
+ };
  function build(){
   const all=new Map();
-  for(const d of plan.days)for(const [b,x] of Object.entries(d.branches))x.batches.forEach((t,slot)=>{for(const p of t.products){
-   if(!all.has(p.code)){
-    const brand=p.name.split(' - ').pop(),alias=Object.keys(brands).filter(k=>brand.startsWith(k)).map(k=>brands[k]).join(' ');
-    all.set(p.code,{p,at:[],text:fold(p.name+' '+alias+(/واقي شمس|spf/i.test(p.name)?' واقي شمس صن بلوك صن سكرين':''))})
-   }
-   all.get(p.code).at.push({b,slot,date:d.date,time:t.time})
+  for(const d of plan.days)for(const [b,x] of Object.entries(d.branches))[...x.batches.map((t,i)=>[t,i]),...(x.more?[[{time:'عروض تانية متاحة',products:x.more},'more']]:[])].forEach(([t,slot])=>{for(const p of t.products){
+   const id=p.code+(p.gift||'');
+   if(!all.has(id))all.set(id,{p,at:[],text:textOf(p)});
+   all.get(id).at.push({b,slot,date:d.date,time:t.time,p})
   }});
+  // Gifts that are not in a day's stories live on the gifts page.
+  for(const [b,l] of Object.entries(plan.gifts||{}))for(const p of l){
+   const id=p.code+p.gift;if(!all.has(id))all.set(id,{p,at:[],text:textOf(p)});
+   const x=all.get(id);(x.gifts??={})[b]=p
+  }
   return [...all.values()]
  }
  function search(q){
@@ -22,15 +29,15 @@ const Find=(()=>{
    if(/^\d+$/.test(w))return x.p.code.startsWith(w)||x.text.split(' ').includes(w);
    return x.text.includes(w)||(w.length>4&&w.startsWith('ال')&&x.text.includes(w.slice(2)))
   };
-  const here=x=>x.at.some(a=>a.b===branch);
+  const here=x=>(!!x.gifts?.[branch]||x.at.some(a=>a.b===branch))*2+(!!x.gifts?.[branch]||x.at.some(a=>a.b===branch&&a.date>=iso));
   return index.filter(x=>words.every(w=>has(x,w))).sort((a,b)=>(b.p.code===words[0])-(a.p.code===words[0])||here(b)-here(a))
  }
  const when=a=>(a.date===iso?'النهارده':new Intl.DateTimeFormat('ar-EG',{timeZone:tz,weekday:'long',day:'numeric',month:'long'}).format(new Date(a.date+'T12:00:00Z')))+' · '+a.time+(a.date<iso?' · فات':'');
  function card(x){
-  const mine=x.at.filter(a=>a.b===branch),other=x.at.filter(a=>a.b!==branch),out=Link.gone(x.p.code);
-  return '<article class="hit"><img src="'+esc(x.p.design)+'" alt="" width="1080" height="1920" loading="lazy" decoding="async"><div><h3>'+esc(x.p.name)+'</h3><p>كود <bdi>'+esc(x.p.code)+'</bdi></p>'
-   +(out?'<p class="hitOut">خلص من فرع '+branches[branch]+'</p>':mine.map(a=>'<button type="button" class="light" data-goto="'+esc([a.date,a.slot,x.p.code].join('|'))+'">'+icon('date')+esc(when(a))+'</button>').join(''))
-   +(mine.length?'':'<p class="hitOther">مش في جدول فرع '+branches[branch]+'. موجود في فرع '+branches[other[0].b]+': '+esc(other.map(when).join('، '))+'</p>')+'</div></article>'
+  const mine=x.at.filter(a=>a.b===branch),other=x.at.filter(a=>a.b!==branch),here=x.gifts?.[branch],far=Object.keys(x.gifts||{}).find(b=>b!==branch),out=Link.out(x.p);
+  return '<article class="hit"><img src="'+esc(x.p.design)+'" alt="" width="1080" height="1920" loading="lazy" decoding="async"><div><h3>'+esc(x.p.name)+'</h3><p>كود <bdi>'+esc(x.p.code)+(x.p.gift?' + '+esc(x.p.gift):'')+'</bdi></p>'+(out?'':deal(here||(mine.find(a=>a.date>=iso)||{}).p||x.gifts?.[far]||x.p))
+   +(out?'<p class="hitOut">خلص من فرع '+branches[branch]+'</p>':mine.map(a=>'<button type="button" class="light" data-goto="'+esc([a.date,a.slot,x.p.code+(x.p.gift?'+'+x.p.gift:'')].join('|'))+'">'+icon('date')+esc(when(a))+'</button>').join('')+(here?'<button type="button" class="light" data-goto="'+esc('gifts||'+x.p.code+'+'+x.p.gift)+'">'+icon('save')+'افتح العرض في كل الهدايا</button>':''))
+   +(mine.length||here?'':'<p class="hitOther">مش في جدول فرع '+branches[branch]+'. موجود في فرع '+branches[far||other[0].b]+(other.length?': '+esc(other.map(when).join('، ')):'')+'</p>')+'</div></article>'
  }
  function show(){
   term=$('findText').value;const box=$('findList');
@@ -46,14 +53,15 @@ const Find=(()=>{
   show();i.focus();i.select()
  }
  function go(date,slot,code){
-  goal={slot,code};term='';
-  const to=date===iso?'today':'next/'+date;
+  goal={slot,code};term='';if(date==='gifts')kind='all';
+  const to=date==='gifts'?'gifts':date===iso?'today':'next/'+date;
   if(location.hash.slice(1)===to)render();else location.hash=to
  }
  // Called after a page is drawn: show the product the doctor picked.
  function land(){
   if(!goal)return;const {slot,code}=goal;goal=null;
-  const el=document.querySelector('#batch'+slot+' .product[data-code="'+code+'"]')||$('batch'+slot);if(!el)return;
+  const el=document.querySelector((slot?'#batch'+slot+' ':'')+'.product[data-code="'+code+'"]')||$('batch'+slot);if(!el)return;
+  if(slot==='more')$('batchmore').open=true;
   el.scrollIntoView({block:'start'});
   if(el.dataset.code){el.classList.add('found');setTimeout(()=>el.classList.remove('found'),4000)}
  }

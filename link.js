@@ -25,17 +25,22 @@ const Link=(()=>{
  const doctor=()=>me.branch===branch&&state.doctors.find(d=>d.id===me.id)?me:null;
  const marked=code=>state.marked_out.find(m=>m.code===code);
  const gone=code=>state.stock_out.includes(code)||!!marked(code);
+ // A gift offer needs both products, so it goes when either one runs out.
+ const out=p=>gone(p.code)||(!!p.gift&&gone(p.gift));
+ // The one or two products behind a card.
+ const items=p=>!p.gift?[p]:p.gift===p.code?[{code:p.code,name:p.mainName}]:[{code:p.code,name:p.mainName},{code:p.gift,name:p.giftName}];
  const sig=()=>JSON.stringify([online,state]);
  // A redraw would stop a playing reel, an open window or a download that is being prepared.
  const busy=()=>!!document.querySelector('dialog[open],[data-batch]:disabled,.fileStatus a')||[...document.querySelectorAll('video')].some(v=>!v.paused);
  function redraw(){
   if(screen==='services'||!plan)return;
-  const y=scrollY,open=$('texts')?.open;messages=[];activeProducts=[];showDay();
+  const y=scrollY,open=$('texts')?.open;messages=[];activeProducts=[];screen==='gifts'?showGifts():showDay();
   if(open&&$('texts'))$('texts').open=true;window.scrollTo(0,y)
  }
  let drawn='';
  function draw(force){if(sig()===drawn||(!force&&busy()))return;drawn=sig();redraw()}
  async function refresh(force){
+  if(TRIAL)return;
   const v=++version,b=branch;
   try{const s=await rpc('campaign_site_state_v2',{p_branch:b,p_key:key()});if(v!==version||b!==branch)return;if(!s.ok)throw Error();state=s;online=true}
   catch{if(v!==version)return;online=false}
@@ -91,7 +96,7 @@ const Link=(()=>{
   menu.showModal()
  }
  const time=i=>day.branches[branch].batches[i].time;
- const find=code=>day.branches[branch].batches.flatMap(t=>t.products).find(p=>p.code===code);
+ const find=code=>(screen==='gifts'?gifts():[...day.branches[branch].batches.flatMap(t=>t.products),...(day.branches[branch].more||[])]).flatMap(items).find(p=>p.code===code);
  function click(btn){
   const d=btn.dataset;
   if(d.publish!=null){
@@ -107,18 +112,20 @@ const Link=(()=>{
   return true
  }
  function header(n){
+  if(TRIAL)return '';
   return '<div class="status"><span class="progress">اتنشر '+ar(state.published.length)+' من '+ar(n)+' دفعات</span></div>'
  }
  function goneNote(t){
-  const list=t.products.filter(p=>gone(p.code));if(!list.length)return '';
+  const list=t.products.flatMap(items).filter((p,i,a)=>gone(p.code)&&a.findIndex(q=>q.code===p.code)===i);if(!list.length)return '';
   return '<div class="goneNote">'+list.map(p=>{const m=marked(p.code);return '<div><span>خلص: <b>'+esc(p.name||p.code)+'</b></span>'+(m&&screen==='today'&&!state.stock_out.includes(p.code)?'<button data-back="'+esc(p.code)+'">رجّعه</button>':'')+'</div>'}).join('')+'</div>'
  }
  function batchFoot(i){
+  if(TRIAL)return '<p class="offline" role="note">نسخة تجربة: زر "تم النشر" وزر "خلص" بيظهروا على موقع الدكاترة بس.</p>';
   if(!online)return '<p class="offline" role="note">مفيش اتصال بالتطبيق، فالأصناف اللي خلصت ممكن تكون لسه ظاهرة. راجع المتاح قبل النشر.</p><div class="batchFoot"><button class="done" data-publish="'+i+'">'+icon('check')+'تم نشر الدفعة</button></div>';
   const p=state.published.find(p=>p.slot===i),who=doctor();
   if(!state.linked&&!p)return '<p class="offline" role="note">'+NOLINK+'</p>';
   return '<div class="batchFoot">'+(p?'<span class="published">'+icon('check')+'اتنشرت · '+(p.by?esc(p.by)+' · ':'')+clock(p.at)+'</span>'+(who&&who.name===p.by?'<button class="undo" data-unpublish="'+i+'">تراجع</button>':''):'<button class="done" data-publish="'+i+'">'+icon('check')+'تم نشر الدفعة</button>')+'</div>'
  }
- function caption(c){return c.lines?c.text.split('\n').filter((l,n)=>!c.lines[n]||!gone(c.lines[n])).join('\n'):c.text}
- return {take,gone,refresh,changed,start,click,header,goneNote,batchFoot,caption}
+ function caption(c){return c.lines?c.text.split('\n').filter((l,n)=>!c.lines[n]||![].concat(c.lines[n]).some(gone)).join('\n'):c.text}
+ return {take,gone,out,items,refresh,changed,start,click,header,goneNote,batchFoot,caption}
 })();
