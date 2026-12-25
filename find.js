@@ -12,6 +12,7 @@ const Find=(()=>{
  function build(){
   const all=new Map();
   for(const d of plan.days)for(const [b,x] of Object.entries(d.branches))[...x.batches.map((t,i)=>[t,i]),...(x.more?[[{time:'عروض تانية متاحة',products:x.more},'more']]:[])].forEach(([t,slot])=>{for(const p of t.products){
+   if(p.info)continue;
    const id=p.code+(p.gift||'');
    if(!all.has(id))all.set(id,{p,at:[],text:textOf(p)});
    all.get(id).at.push({b,slot,date:d.date,time:t.time,p})
