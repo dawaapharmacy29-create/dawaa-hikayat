@@ -32,14 +32,19 @@ const copyButton=(t,label='نسخ')=>'<button class="light" data-copy="'+(messag
 const fileURL=src=>src;
 const link=(src,name,label)=>'<a class="download" data-prepared="1" href="'+esc(fileURL(src,name))+'" download="'+esc(name)+'">'+icon('save')+label+'</a>';
 const warning=(msg,kind)=>msg?'<div class="review" role="note"><b>'+kind+'</b> '+esc(msg)+'</div>':'';
+// What a story is about: an offer, a medicine that arrived, a near-expiry product, a customer review or a service.
+const types={offer:['عرض','عرض واحد','عرضين','عروض'],new:['وصل دلوقتي','دوا وصل','دوايين وصلوا','أدوية وصلت'],near:['تاريخ قريب','صنف تاريخه قريب','صنفين تاريخهم قريب','أصناف تاريخها قريب'],review:['رأي عميل','رأي عميل','رأيين عملاء','آراء عملاء'],service:['خدمة','خدمة','خدمتين','خدمات']};
+const typeOf=p=>types[p.kind]?p.kind:'offer';
+const mix=ps=>Object.entries(types).map(([k,t])=>[k,ps.filter(p=>typeOf(p)===k).length,t]).filter(x=>x[1]).map(([k,n,t])=>[k,n===1?t[1]:n===2?t[2]:ar(n)+' '+t[3]]);
+const ending=p=>p.kind==='review'||p.kind==='service'?'.webp':p.kind==='new'?'-new.webp':p.kind==='near'?'-near.webp':p.gift?'-gift.webp':'-offer.webp';
 const slotName=i=>['13','17','20'][i]||String(i+1);
 function rowsOf(batch,first=1){
  let n=first;const reels=new Set;return live(batch).flatMap(p=>{
   const entries=[];
-  const add=(file,type)=>entries.push({file,name:String(n++).padStart(2,'0')+'-'+p.code+'-'+type+'.'+file.split('.').at(-1),code:p.code});
-  if(p.reel?.file&&!reels.has(p.reel.file)){reels.add(p.reel.file);add(p.reel.file,'reel')}
+  const add=(file,end)=>entries.push({file,name:String(n++).padStart(2,'0')+'-'+p.code+end,code:p.code});
+  if(p.reel?.file&&!reels.has(p.reel.file)){reels.add(p.reel.file);add(p.reel.file,'-reel.mp4')}
   // A joined bundle video already holds the offer, so it is the whole story.
-  if(!p.reel?.duo)add(p.design,p.gift?'gift':'offer');return entries;
+  if(!p.reel?.duo)add(p.design,ending(p));return entries;
  })
 }
 // Prices of an offer: on its own (20% off or a pack price) and with its gift when the branch has one.
@@ -57,12 +62,13 @@ function deal(p){
 function product(p,i){
  const a=activeProducts.push(p)-1,r=p.reel,t='عرض الصنف '+p.code;
  const img='<button class="picture" aria-label="تكبير '+esc(t)+'" data-image="'+a+'"><img src="'+esc(fileURL(p.design))+'" alt="'+esc(t)+'" width="1080" height="1920" loading="'+(a<4?'eager':'lazy')+'" decoding="async"></button>';
- const dl=link(p.design,p.code+(p.gift?'-gift.webp':'-offer.webp'),'تحميل الصورة');
+ const dl=link(p.design,p.code+ending(p),'تحميل الصورة');
  const video=r?.file?'<div class="reel">'+(r.duo&&!r.by?'':'<div class="by"><span>'+(r.duo?'أصحاب الريلز':'صاحب الريل')+'</span><bdi>'+esc(r.by||'الاسم مش مذكور')+'</bdi></div>')+warning(r.review,'ملاحظة الريل')+'<div class="videoSlot"><button type="button" class="play'+(r.cover?' cover':'')+'" data-play="'+a+'" aria-label="تشغيل ريل '+p.code+'">'+(r.cover?'<img src="'+esc(fileURL(r.cover))+'" alt="غلاف الفيديو" width="720" height="1280" loading="'+(a<4?'eager':'lazy')+'" decoding="async"><span>'+icon('play')+'</span>':icon('play')+'تشغيل الريل')+'</button></div>'+link(r.file,p.code+'-reel.mp4',r.duo?'تحميل فيديو الاستوري':'تحميل الريل')+'</div>':'';
- return '<article class="product'+(p.gift?' gift':'')+'" data-code="'+esc(p.code+(p.gift?'+'+p.gift:''))+'"><h3>'+(p.gift?(screen==='gifts'?'هدية':'هدية اليوم')+' <bdi>'+esc(p.code)+' + '+esc(p.gift):p.info?'<bdi style="font:inherit">'+esc(p.name):'كود الصنف <bdi>'+esc(p.code))+'</bdi></h3>'+deal(p)+(p.why?'<div class="why"><b>قول للعميل</b><p>'+esc(p.why)+'</p>'+(p.how?'<ul><li><span>'+esc(p.how[0])+'</span>'+esc(p.mainName)+'</li><li><span>'+esc(p.how[1])+'</span>'+esc(p.giftName)+'</li></ul>':'')+'</div>':'')+warning(p.review,'ملاحظة الصنف')+(r?.duo?video+'<details class="still"><summary>صورة العرض للبوست</summary>'+img+dl+'</details>':img+dl+video)+(!TRIAL&&!p.info&&(screen==='today'||screen==='gifts')?Link.items(p).map(x=>'<button class="soldout" data-soldout="'+esc(x.code)+'">'+icon('x')+esc(p.gift?x.name:'الصنف')+' خلص</button>').join(''):'')+'</article>'
+ return '<article class="product'+(p.gift?' gift':'')+(p.info?' info':'')+'" data-code="'+esc(p.code+(p.gift?'+'+p.gift:''))+'">'+(screen==='gifts'?'':'<span class="tag '+typeOf(p)+'">'+types[typeOf(p)][0]+'</span>')+'<h3>'+(p.gift?(screen==='gifts'?'هدية':'هدية اليوم')+' <bdi>'+esc(p.code)+' + '+esc(p.gift):p.info?'<bdi style="font:inherit">'+esc(p.name):'كود الصنف <bdi>'+esc(p.code))+'</bdi></h3>'+deal(p)+(p.why?'<div class="why"><b>قول للعميل</b><p>'+esc(p.why)+'</p>'+(p.how?'<ul><li><span>'+esc(p.how[0])+'</span>'+esc(p.mainName)+'</li><li><span>'+esc(p.how[1])+'</span>'+esc(p.giftName)+'</li></ul>':'')+'</div>':'')+warning(p.review,p.info?'ملاحظة':'ملاحظة الصنف')+(r?.duo?video+'<details class="still"><summary>صورة العرض للبوست</summary>'+img+dl+'</details>':img+dl+video)+(!TRIAL&&!p.info&&(screen==='today'||screen==='gifts')?Link.items(p).map(x=>'<button class="soldout" data-soldout="'+esc(x.code)+'">'+icon('x')+esc(p.gift?x.name:'الصنف')+' خلص</button>').join(''):'')+'</article>'
 }
 const live=t=>t.products.filter(p=>!Link.out(p));
-const counters=ps=>(ps.some(p=>p.gift)?count(ps.length,'عرض','عروض'):count(ps.length,'صنف','أصناف'))+' · '+count(ps.filter(p=>p.reel?.file).length,'ريل','ريلز');
+const counters=ps=>ps.some(p=>p.kind)?count(ps.length,'استوري','استوريز'):(ps.some(p=>p.gift)?count(ps.length,'عرض','عروض'):count(ps.length,'صنف','أصناف'))+' · '+count(ps.filter(p=>p.reel?.file).length,'ريل','ريلز');
+const chips=ps=>ps.some(p=>p.kind)?'<ul class="mix">'+mix(ps).map(([k,t])=>'<li class="tag '+k+'">'+t+'</li>').join('')+'</ul>':'';
 function branchControl(){
  return '<div class="switch" role="group" aria-label="اختيار الفرع">'+Object.entries(branches).map(([b,t])=>'<button data-branch="'+b+'" aria-pressed="'+(branch===b)+'">فرع '+t+'</button>').join('')+'</div>';
 }
@@ -80,7 +86,7 @@ function showDay(){
  if(!d){main.innerHTML=heading+'<section class="empty"><h1>مفيش عروض للنهارده في الملف</h1><p>الجدول من ٢٢ ديسمبر ٢٠٢٦ لحد ٤ يناير ٢٠٢٧.</p><a href="#next">شوف الأيام المتاحة</a></section>';return}
  const total=d.batches.map((t,i)=>'<button data-jump="'+i+'">'+icon('clock')+esc(t.time)+'</button>').join('');
  const status=isNow?Link.header(d.batches.length):'';
- heading+='<section class="brief"><div><p class="date">'+icon('date')+esc(pretty(day.date))+'</p><h1>'+esc(d.title)+'</h1><p class="count">'+counters(ps)+'</p></div>'+status+'</section>';
+ heading+='<section class="brief"><div><p class="date">'+icon('date')+esc(pretty(day.date))+'</p><h1>'+esc(d.title)+'</h1><p class="count">'+counters(ps)+'</p>'+chips(ps)+'</div>'+status+'</section>';
  let acc=0;
  const batches=d.batches.map((t,i)=>{
   const rows=rowsOf(t),ls=live(t),mb=(rows.reduce((n,r)=>n+bytes[r.file],0)/1048576).toFixed(1);
@@ -182,7 +188,7 @@ document.addEventListener('click',e=>{
   if(d.jump==='texts')$('texts').open=true;
   $(d.jump==='texts'?'texts':'batch'+d.jump).scrollIntoView({block:'start'})
  }
- else if(d.image!=null){const p=activeProducts[+d.image];openView(p.info?p.name:'كود الصنف '+p.code,'<img src="'+esc(fileURL(p.design))+'" alt="صورة العرض"><div class="actions">'+link(p.design,p.code+(p.gift?'-gift.webp':'-offer.webp'),'تحميل الصورة')+'</div>')}
+ else if(d.image!=null){const p=activeProducts[+d.image];openView(p.info?p.name:'كود الصنف '+p.code,'<img src="'+esc(fileURL(p.design))+'" alt="صورة العرض"><div class="actions">'+link(p.design,p.code+ending(p),'تحميل الصورة')+'</div>')}
  else if(d.play!=null){
   const p=activeProducts[+d.play],v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='none';v.setAttribute('aria-label','ريل '+p.code);v.src=fileURL(p.reel.file);
   btn.replaceWith(v);v.play().catch(()=>{if(v.isConnected)notify('اضغط تشغيل على الفيديو.')})

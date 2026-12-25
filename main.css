@@ -32,3 +32,5 @@ dialog{border:0;border-radius:18px;padding:0;width:min(94%,520px);max-width:94%;
 @media(max-width:950px){.batch .items[style="--n:1"]{grid-template-columns:minmax(0,420px)}}
 .play.cover{position:relative;padding:0;overflow:hidden;background:none;display:block}.play.cover img{display:block;width:100%;height:auto}.play.cover span{position:absolute;left:12px;bottom:12px;width:56px;height:56px;border-radius:50%;background:#083e43ee;display:grid;place-items:center;border:2px solid #fff}.play.cover svg{width:30px;height:30px}
 .still{border-top:1px solid var(--line);margin-top:6px}.still summary{padding-inline:4px;font-size:.93rem}
+
+.tag{align-self:flex-start;border-radius:99px;padding:3px 12px;font-size:.84rem;font-weight:700;line-height:1.6;background:var(--pale);color:var(--deep)}.tag.new{background:#e4ecff;color:#1d3f8f}.tag.near{background:#ffe9dc;color:#8a3a0c}.tag.review{background:#ffe6ee;color:#96204b}.tag.service{background:var(--gold);color:#4c3600}.mix{list-style:none;display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 0;padding:0}.product.info h3 bdi{font:inherit;font-weight:700}
