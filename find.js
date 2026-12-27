@@ -22,6 +22,11 @@ const Find=(()=>{
    const id=p.code+p.gift;if(!all.has(id))all.set(id,{p,at:[],text:textOf(p)});
    const x=all.get(id);(x.gifts??={})[b]=p
   }
+  // Near-expiry boxes keep their own card, because their price is not the price of the new box.
+  for(const p of Near.all){
+   if(p.info)continue;
+   all.set(p.id,{p,at:[],near:p.branches,text:textOf(p)+' '+fold((p.en||'')+' '+(p.gift||'')+' تاريخ قريب')})
+  }
   return [...all.values()]
  }
  function search(q){
@@ -30,11 +35,15 @@ const Find=(()=>{
    if(/^\d+$/.test(w))return x.p.code.startsWith(w)||x.text.split(' ').includes(w);
    return x.text.includes(w)||(w.length>4&&w.startsWith('ال')&&x.text.includes(w.slice(2)))
   };
-  const here=x=>(!!x.gifts?.[branch]||x.at.some(a=>a.b===branch))*2+(!!x.gifts?.[branch]||x.at.some(a=>a.b===branch&&a.date>=iso));
+  const here=x=>x.near?(x.near.includes(branch)&&!late(x.p)?3:0):(!!x.gifts?.[branch]||x.at.some(a=>a.b===branch))*2+(!!x.gifts?.[branch]||x.at.some(a=>a.b===branch&&a.date>=iso));
   return index.filter(x=>words.every(w=>has(x,w))).sort((a,b)=>(b.p.code===words[0])-(a.p.code===words[0])||here(b)-here(a))
  }
  const when=a=>(a.date===iso?'النهارده':new Intl.DateTimeFormat('ar-EG',{timeZone:tz,weekday:'long',day:'numeric',month:'long'}).format(new Date(a.date+'T12:00:00Z')))+' · '+a.time+(a.date<iso?' · فات':'');
  function card(x){
+  if(x.near){
+   const on=x.near.includes(branch),gone=Link.out(x.p),old=late(x.p);
+   return '<article class="hit"><img src="'+esc(x.p.design)+'" alt="" width="1080" height="1920" loading="lazy" decoding="async"><div><span class="tag '+x.p.kind+'">'+types[x.p.kind][0]+'</span><h3>'+esc(x.p.name)+'</h3><p>كود <bdi>'+esc(x.p.code)+(x.p.gift?' + '+esc(x.p.gift):'')+'</bdi></p>'+(gone||old?'':deal(x.p))+(!on?'<p class="hitOther">مش في فرع '+branches[branch]+'. موجود في فرع '+branches[x.near[0]]+'</p>':gone?'<p class="hitOut">خلص من فرع '+branches[branch]+'</p>':old?'<p class="hitOut">ميعاد بيعه خلص. ما يتباعش.</p>':'<button type="button" class="light" data-goto="'+esc('near||'+x.p.id)+'">'+icon('date')+'افتحه في التاريخ القريب</button>')+'</div></article>'
+  }
   const mine=x.at.filter(a=>a.b===branch),other=x.at.filter(a=>a.b!==branch),here=x.gifts?.[branch],far=Object.keys(x.gifts||{}).find(b=>b!==branch),out=Link.out(x.p);
   return '<article class="hit"><img src="'+esc(x.p.design)+'" alt="" width="1080" height="1920" loading="lazy" decoding="async"><div><h3>'+esc(x.p.name)+'</h3><p>كود <bdi>'+esc(x.p.code)+(x.p.gift?' + '+esc(x.p.gift):'')+'</bdi></p>'+(out?'':deal(here||(mine.find(a=>a.date>=iso)||{}).p||x.gifts?.[far]||x.p))
    +(out?'<p class="hitOut">خلص من فرع '+branches[branch]+'</p>':mine.map(a=>'<button type="button" class="light" data-goto="'+esc([a.date,a.slot,x.p.code+(x.p.gift?'+'+x.p.gift:'')].join('|'))+'">'+icon('date')+esc(when(a))+'</button>').join('')+(here?'<button type="button" class="light" data-goto="'+esc('gifts||'+x.p.code+'+'+x.p.gift)+'">'+icon('save')+'افتح العرض في كل الهدايا</button>':''))
@@ -54,14 +63,14 @@ const Find=(()=>{
   show();i.focus();i.select()
  }
  function go(date,slot,code){
-  goal={slot,code};term='';if(date==='gifts')kind='all';
-  const to=date==='gifts'?'gifts':date===iso?'today':'next/'+date;
+  goal={slot,code};term='';if(date==='near')Near.goal(code);if(date==='gifts')kind='all';
+  const to=date==='gifts'?'gifts':date==='near'?'near':date===iso?'today':'next/'+date;
   if(location.hash.slice(1)===to)render();else location.hash=to
  }
  // Called after a page is drawn: show the product the doctor picked.
  function land(){
   if(!goal)return;const {slot,code}=goal;goal=null;
-  const el=document.querySelector((slot?'#batch'+slot+' ':'')+'.product[data-code="'+code+'"]')||$('batch'+slot);if(!el)return;
+  const el=(screen==='near'&&document.querySelector('[data-near="'+code+'"] .product'))||document.querySelector((slot?'#batch'+slot+' ':'')+'.product[data-code="'+code+'"]')||$('batch'+slot);if(!el)return;
   if(slot==='more')$('batchmore').open=true;
   el.scrollIntoView({block:'start'});
   if(el.dataset.code){el.classList.add('found');setTimeout(()=>el.classList.remove('found'),4000)}

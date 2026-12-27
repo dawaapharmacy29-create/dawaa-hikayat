@@ -26,15 +26,16 @@ const Link=(()=>{
  const marked=code=>state.marked_out.find(m=>m.code===code);
  const gone=code=>state.stock_out.includes(code)||!!marked(code);
  // A gift offer needs both products, so it goes when either one runs out.
- const out=p=>gone(p.code)||(!!p.gift&&gone(p.gift));
+ // A near-expiry box has its own key (code@month), so the new boxes of the same product stay on sale.
+ const out=p=>p.items?p.items.some(out):gone(p.key||p.code)||(!!p.gift&&gone(p.giftKey||p.gift));
  // The one or two products behind a card.
- const items=p=>!p.gift?[p]:p.gift===p.code?[{code:p.code,name:p.mainName}]:[{code:p.code,name:p.mainName},{code:p.gift,name:p.giftName}];
+ const items=p=>p.items?p.items.flatMap(items):!p.gift?[p.key?{...p,code:p.key}:p]:p.gift===p.code?[{code:p.code,name:p.mainName}]:[{code:p.key||p.code,name:p.mainName},{code:p.giftKey||p.gift,name:p.giftName}];
  const sig=()=>JSON.stringify([online,state]);
  // A redraw would stop a playing reel, an open window or a download that is being prepared.
  const busy=()=>!!document.querySelector('dialog[open],[data-batch]:disabled,.fileStatus a')||[...document.querySelectorAll('video')].some(v=>!v.paused);
  function redraw(){
   if(screen==='services'||!plan)return;
-  const y=scrollY,open=$('texts')?.open;messages=[];activeProducts=[];screen==='gifts'?showGifts():showDay();
+  const y=scrollY,open=$('texts')?.open;messages=[];activeProducts=[];screen==='gifts'?showGifts():screen==='near'?Near.show():showDay();
   if(open&&$('texts'))$('texts').open=true;window.scrollTo(0,y)
  }
  let drawn='';
@@ -96,7 +97,7 @@ const Link=(()=>{
   menu.showModal()
  }
  const time=i=>day.branches[branch].batches[i].time;
- const find=code=>(screen==='gifts'?gifts():[...day.branches[branch].batches.flatMap(t=>t.products),...(day.branches[branch].more||[])]).flatMap(items).find(p=>p.code===code);
+ const find=code=>(screen==='gifts'?gifts():screen==='near'?Near.list():[...day.branches[branch].batches.flatMap(t=>t.products),...(day.branches[branch].more||[])]).flatMap(items).find(p=>p.code===code);
  function click(btn){
   const d=btn.dataset;
   if(d.publish!=null){
@@ -117,7 +118,7 @@ const Link=(()=>{
  }
  function goneNote(t){
   const list=t.products.flatMap(items).filter((p,i,a)=>gone(p.code)&&a.findIndex(q=>q.code===p.code)===i);if(!list.length)return '';
-  return '<div class="goneNote">'+list.map(p=>{const m=marked(p.code);return '<div><span>خلص: <b>'+esc(p.name||p.code)+'</b></span>'+(m&&screen==='today'&&!state.stock_out.includes(p.code)?'<button data-back="'+esc(p.code)+'">رجّعه</button>':'')+'</div>'}).join('')+'</div>'
+  return '<div class="goneNote">'+list.map(p=>{const m=marked(p.code);return '<div><span>اتشال (خلص أو فاضل أقل من 2): <b>'+esc(p.name||p.code)+'</b></span>'+(m&&(screen==='today'||screen==='near')&&!state.stock_out.includes(p.code)?'<button data-back="'+esc(p.code)+'">رجّعه</button>':'')+'</div>'}).join('')+(screen==='today'?'<small>لو نزّلت الاستوري بتاعته، امسحها من الحالة.</small>':'')+'</div>'
  }
  function batchFoot(i){
   if(TRIAL)return '<p class="offline" role="note">نسخة تجربة: زر "تم النشر" وزر "خلص" بيظهروا على موقع الدكاترة بس.</p>';
