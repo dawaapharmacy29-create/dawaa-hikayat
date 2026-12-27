@@ -39,3 +39,5 @@ dialog{border:0;border-radius:18px;padding:0;width:min(94%,520px);max-width:94%;
 .nearTools{display:grid;gap:10px;margin:16px 0}.nearTools .kinds{margin:0}.nearTools input{width:100%;min-height:48px;font-size:1rem}.nearRule{background:var(--sand);color:var(--warn);border-radius:11px;padding:10px 14px;line-height:1.7}.nearCell{display:grid;gap:8px;align-content:start;min-width:0}.nearMonth{grid-column:1/-1;font-size:1.1rem;margin-top:6px}.nearMonth small{font-weight:500;color:var(--sub);font-size:.88rem}
 
 .tag.cover{background:#042e35;color:#ffdf82}.goal{color:#d9f1ec;font-size:.95rem;line-height:1.7;margin:2px 0 6px;max-width:62ch}.role{font-size:.84rem;font-weight:700;background:var(--gold);color:#3b2b00;border-radius:99px;padding:2px 12px;margin-inline-start:6px}
+
+.cap{margin:10px 0;padding:10px;border-radius:12px;background:#fff6dc;border:1px solid #ffdc7d}.cap b{font-size:.85rem;color:#063c42}.cap p{margin:3px 0 8px;font-weight:700;line-height:1.55}.cap button{width:100%;justify-content:center;background:#ffdc7d;color:#063c42}

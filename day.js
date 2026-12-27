@@ -72,7 +72,7 @@ function product(p,i){
  const img='<button class="picture" aria-label="تكبير '+esc(t)+'" data-image="'+a+'"><img src="'+esc(fileURL(p.design))+'" alt="'+esc(t)+'" width="1080" height="1920" loading="'+(a<4?'eager':'lazy')+'" decoding="async"></button>';
  const dl=link(p.design,p.code+ending(p),'تحميل الصورة');
  const video=r?.file?'<div class="reel">'+(r.duo&&!r.by?'':'<div class="by"><span>'+(r.duo?'أصحاب الريلز':'صاحب الريل')+'</span><bdi>'+esc(r.by||'الاسم مش مذكور')+'</bdi></div>')+warning(r.review,'ملاحظة الريل')+'<div class="videoSlot"><button type="button" class="play'+(r.cover?' cover':'')+'" data-play="'+a+'" aria-label="تشغيل ريل '+p.code+'">'+(r.cover?'<img src="'+esc(fileURL(r.cover))+'" alt="غلاف الفيديو" width="720" height="1280" loading="'+(a<4?'eager':'lazy')+'" decoding="async"><span>'+icon('play')+'</span>':icon('play')+'تشغيل الريل')+'</button></div>'+link(r.file,p.code+'-reel.mp4',r.duo?'تحميل فيديو الاستوري':'تحميل الريل')+'</div>':'';
- return '<article class="product'+(p.gift?' gift':'')+(p.info?' info':'')+'" data-code="'+esc(p.code+(p.gift?'+'+p.gift:''))+'">'+(screen==='gifts'?'':'<span class="tag '+typeOf(p)+'">'+types[typeOf(p)][0]+'</span>')+'<h3>'+(p.gift?(screen==='gifts'||screen==='near'?'هدية':'هدية اليوم')+' <bdi>'+esc(p.code)+' + '+esc(p.gift):p.info||p.items?'<bdi style="font:inherit">'+esc(p.name):'كود الصنف <bdi>'+esc(p.code))+'</bdi></h3>'+(p.name&&(p.kind==='near'||p.kind==='mom')&&!p.items&&!p.info?'<p class="what">'+esc(p.name)+(p.en?'<bdi>'+esc(p.en)+'</bdi>':'')+'</p>':'')+deal(p)+(p.why?'<div class="why"><b>قول للعميل</b><p>'+esc(p.why)+'</p>'+(p.how?'<ul><li><span>'+esc(p.how[0])+'</span>'+esc(p.mainName)+'</li><li><span>'+esc(p.how[1])+'</span>'+esc(p.giftName)+'</li></ul>':'')+'</div>':'')+warning(p.review,p.info?'ملاحظة':'ملاحظة الصنف')+(r?.duo?video+'<details class="still"><summary>صورة العرض للبوست</summary>'+img+dl+'</details>':img+dl+video)+(!TRIAL&&!p.info&&(screen==='today'||screen==='gifts'||screen==='near')?Link.items(p).map(x=>'<button class="soldout" data-soldout="'+esc(x.code)+'">'+icon('x')+esc(p.gift||p.items?x.name:'الصنف')+' خلص</button>').join(''):'')+'</article>'
+ return '<article class="product'+(p.gift?' gift':'')+(p.info?' info':'')+'" data-code="'+esc(p.code+(p.gift?'+'+p.gift:''))+'">'+(screen==='gifts'?'':'<span class="tag '+typeOf(p)+'">'+types[typeOf(p)][0]+'</span>')+'<h3>'+(p.gift?(screen==='gifts'||screen==='near'?'هدية':'هدية اليوم')+' <bdi>'+esc(p.code)+' + '+esc(p.gift):p.info||p.items?'<bdi style="font:inherit">'+esc(p.name):'كود الصنف <bdi>'+esc(p.code))+'</bdi></h3>'+(p.name&&(p.kind==='near'||p.kind==='mom')&&!p.items&&!p.info?'<p class="what">'+esc(p.name)+(p.en?'<bdi>'+esc(p.en)+'</bdi>':'')+'</p>':'')+deal(p)+(p.why?'<div class="why"><b>قول للعميل</b><p>'+esc(p.why)+'</p>'+(p.how?'<ul><li><span>'+esc(p.how[0])+'</span>'+esc(p.mainName)+'</li><li><span>'+esc(p.how[1])+'</span>'+esc(p.giftName)+'</li></ul>':'')+'</div>':'')+warning(p.review,p.info?'ملاحظة':'ملاحظة الصنف')+(r?.duo?video+'<details class="still"><summary>صورة العرض للبوست</summary>'+img+dl+'</details>':img+dl+video)+(p.cap?'<div class="cap"><b>كابشن الستوري</b><p>'+esc(p.cap)+'</p>'+copyButton(p.cap,'نسخ الكابشن')+'</div>':'')+(!TRIAL&&!p.info&&(screen==='today'||screen==='gifts'||screen==='near')?Link.items(p).map(x=>'<button class="soldout" data-soldout="'+esc(x.code)+'">'+icon('x')+esc(p.gift||p.items?x.name:'الصنف')+' خلص</button>').join(''):'')+'</article>'
 }
 const late=p=>!!p.until&&iso>p.until;
 // A batch may carry reserve offers. One of them shows up only when an offer of the batch has gone.
@@ -88,7 +88,7 @@ function textCard(title,text){
 const dayTexts=d=>{const on=new Set(d.batches.flatMap(t=>live(t)).map(p=>p.spare));return d.captions.filter(c=>!c.spare||on.has(c.spare)).map(c=>[c.title,Link.caption(c)]).filter(c=>c[1].trim())};
 function showDay(){
  const isNow=screen==='today',d=day?.branches[branch],ps=d?.batches.flatMap(t=>live(t));
- let heading=(isNow?'<button type="button" class="guide" data-guide>'+icon('video')+'<span>شرح نشر الاستوريز</span><small>دقيقة</small></button>':'')+Find.button+'<div class="topline">'+branchControl();
+ let heading=(isNow?'<button type="button" class="guide" data-guide>'+icon('video')+'<span>شرح نشر الاستوريز</span><small>دقيقة وربع</small></button>':'')+Find.button+'<div class="topline">'+branchControl();
  if(!isNow){
   const choices=plan.days.filter(d=>d.date!==iso);
   heading+='<label class="pick">'+icon('date')+'<select id="dateChoice" aria-label="اختار اليوم">'+choices.map(d=>'<option '+(d.date===day?.date?'selected ':'')+'value="'+d.date+'">'+esc(pretty(d.date))+(d.date<iso?' · فات':'')+'</option>').join('')+'</select></label>'
@@ -105,8 +105,8 @@ function showDay(){
   const h='<section class="batch" id="batch'+i+'"><div class="batchTitle"><div><h2>'+icon('clock')+esc(t.time)+(t.role?' <span class="role">'+esc(t.role)+'</span>':'')+'</h2><p>'+counters(ls)+'</p></div><div class="batchLoad">'+dl+(ls.length?'<small>'+ar(mb)+' م.ب · ZIP</small>':'')+'</div></div>'+Link.goneNote(t)+'<div class="items" style="--n:'+Math.max(ls.length,1)+'">'+(ls.map((p,k)=>product(p,k+acc)).join('')||'<p class="allGone">كل أصناف الدفعة دي خلصت.</p>')+'</div>'+(isNow?Link.batchFoot(i):'')+'</section>';acc+=ls.length;return h
  }).join('');
  const extra=(d.more||[]).filter(p=>!Link.out(p)),rest=d.more?.length?'<details id="batchmore" class="moreBox"><summary>'+icon('grid')+'عروض تانية متاحة <span>'+ar(extra.length)+'</span></summary><p>مش للنشر. اعرضها على العميل لو سأل عنها.</p>'+Link.goneNote({products:d.more})+'<div class="items">'+extra.map(p=>product(p,9)).join('')+'</div></details>':'';
- const texts='<details id="texts"><summary>'+icon('file')+'نصوص اليوم <span>'+ar(dayTexts(d).length)+'</span></summary><div class="textlist">'+dayTexts(d).map(c=>textCard(...c)).join('')+'</div></details>';
- main.innerHTML=heading+'<div class="quick">'+total+'<button data-jump="texts">'+icon('copy')+'النصوص</button></div>'+texts+batches+rest;
+ const texts='<details id="texts"><summary>'+icon('file')+'ردود على العميل <span>'+ar(dayTexts(d).length)+'</span></summary><div class="textlist">'+dayTexts(d).map(c=>textCard(...c)).join('')+'</div></details>';
+ main.innerHTML=heading+'<div class="quick">'+total+'<button data-jump="texts">'+icon('copy')+'الردود</button></div>'+texts+batches+rest;
 }
 // Every gift offer of the branch, open on any day of the campaign.
 const kinds={all:'الكل',skin:'البشرة',hair:'الشعر',sun:'واقي الشمس',body:'الجسم'};let kind='all';
@@ -208,7 +208,7 @@ document.addEventListener('click',e=>{
  else if(d.kind){kind=d.kind;messages=[];activeProducts=[];showGifts()}
  else if(Near.click(d))return;
  else if(d.find!=null)Find.open();
- else if(d.guide!=null)openView('شرح نشر الاستوريز','<video controls playsinline autoplay muted src="guide/stories-guide-11.mp4" poster="guide/stories-guide-11.jpg" aria-label="فيديو شرح نشر الاستوريز، من غير صوت"></video>');
+ else if(d.guide!=null)openView('شرح نشر الاستوريز','<video controls playsinline autoplay muted src="guide/stories-guide-cap.mp4" poster="guide/stories-guide-cap.jpg" aria-label="فيديو شرح نشر الاستوريز، من غير صوت"></video>');
  else if(d.batch!=null)bundle(btn);
  else if(Link.click(btn))return;
  else if(d.tab)location.hash='services/'+d.tab;
