@@ -76,7 +76,7 @@ function product(p,i){
 }
 const late=p=>!!p.until&&iso>p.until;
 // A batch may carry reserve offers. One of them shows up only when an offer of the batch has gone.
-const live=t=>{const ok=p=>!Link.out(p)&&!late(p),main=t.products.filter(p=>!p.spare),on=main.filter(ok);const back=t.products.filter(p=>p.instead&&ok(p)&&main.some(q=>q.code+'+'+q.gift===p.instead&&!ok(q)));return on.concat(back,t.products.filter(p=>p.spare&&!p.instead&&ok(p)).slice(0,main.length-on.length-back.length))};
+const live=t=>{const ok=p=>!Link.out(p)&&!late(p),main=t.products.filter(p=>!p.spare),on=main.filter(ok);const back=t.products.filter(p=>p.instead&&ok(p)&&main.some(q=>q.code+'+'+q.gift===p.instead&&!ok(q)));const used=new Set(on.concat(back).flatMap(p=>[p.code,p.gift]));return on.concat(back,t.products.filter(p=>p.spare&&!p.instead&&ok(p)&&!used.has(p.code)&&!used.has(p.gift||'-')).slice(0,main.length-on.length-back.length))};
 const counters=ps=>ps.some(p=>p.kind)?count(ps.length,'استوري','استوريز'):(ps.some(p=>p.gift)?count(ps.length,'عرض','عروض'):count(ps.length,'صنف','أصناف'))+' · '+count(ps.filter(p=>p.reel?.file).length,'ريل','ريلز');
 const chips=ps=>ps.some(p=>p.kind)?'<ul class="mix">'+mix(ps).map(([k,t])=>'<li class="tag '+k+'">'+t+'</li>').join('')+'</ul>':'';
 function branchControl(){

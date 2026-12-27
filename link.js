@@ -114,7 +114,7 @@ const Link=(()=>{
  }
  function header(n){
   if(TRIAL)return '';
-  return '<div class="status"><span class="progress">اتنشر '+ar(state.published.length)+' من '+ar(n)+' دفعات</span></div>'
+  return '<div class="status"><span class="progress">'+(n===1?(state.published.length?'استوريز النهارده اتنشرت':'استوريز النهارده لسه ما اتنشرتش'):'اتنشر '+ar(state.published.length)+' من '+ar(n)+' دفعات')+'</span></div>'
  }
  function goneNote(t){
   const list=t.products.flatMap(items).filter((p,i,a)=>gone(p.code)&&a.findIndex(q=>q.code===p.code)===i);if(!list.length)return '';
