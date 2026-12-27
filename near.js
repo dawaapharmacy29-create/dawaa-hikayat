@@ -24,7 +24,7 @@ const Near=(()=>{
   if(p.code==='mom-0')return '💚 في ضهرك يا ماما\nهدية بيبي جوي مع حاجات البيبي.\nالكميات والمقاسات محدودة. ابعتيلنا هنا.';
   if(p.kind==='mom')return '💚 في ضهرك يا ماما\nاشتري '+p.mainName+' وخدي باكت بيبي جوي صغير هدية 🎁\nالاتنين بـ'+p.price+' جنيه بدل '+p.was+'.\nالكميات والمقاسات محدودة. ابعتيلنا هنا ونحجزهولك.';
   if(p.gift)return '⏳ آخر قطع بسعر خاص\nاشتري '+p.mainName+' وخد '+p.giftName+' هدية 🎁\nالاتنين بـ'+p.price+' جنيه بدل '+p.was+'.\nالصلاحية: '+p.mainName+' '+ex(p.exp)+'، والهدية '+ex(p.giftExp)+'.\nالكمية محدودة. ابعتلنا هنا ونحجزهولك.';
-  return '⏳ آخر قطع بسعر خاص\n'+p.name+'\n'+(p.was?'بدل '+p.was+' بقى '+p.now:'السعر '+p.now)+' جنيه.\nالصلاحية '+ex(p.exp)+'.\nالكمية محدودة. ابعتلنا هنا ونحجزهولك.'
+  return '⏳ آخر قطع'+(p.was?' بسعر خاص':'')+'\n'+p.name+'\n'+(p.was?'بدل '+p.was+' بقى '+p.now:'السعر '+p.now)+' جنيه.\nالصلاحية '+ex(p.exp)+'.\nالكمية محدودة. ابعتلنا هنا ونحجزهولك.'
  }
  function note(p){
   const n=[];
@@ -36,7 +36,7 @@ const Near=(()=>{
   else if(p.kind==='mom')n.push('اتأكد من مقاس الحفاضات الموجود الأول.');
   return n.join(' ')
  }
- const cell=(p,i)=>'<div class="nearCell" data-near="'+esc(p.id)+'">'+product({...p,review:note(p)},i).replace('</article>',copyButton(text(p),'نسخ النص')+'</article>')+'</div>';
+ const cell=(p,i)=>p.group==='near'||p.group==='gift'?'<div class="nearCell" data-near="'+esc(p.id)+'">'+tidy({...p,review:note(p)},text(p))+'</div>':'<div class="nearCell" data-near="'+esc(p.id)+'">'+product({...p,review:note(p)},i).replace('</article>',copyButton(text(p),'نسخ النص')+'</article>')+'</div>';
  function draw(){
   messages=[];activeProducts=[];
   const near=tab==='near',base=near?open():mine(tab),here=base.filter(p=>!Link.out(p)),q=fold(term).trim().split(/\s+/).filter(Boolean),stock=near?plainList():[];
@@ -55,6 +55,7 @@ const Near=(()=>{
   }
   const sorted=near?here.filter(ok).sort((a,b)=>Cats.rank(a.cat)-Cats.rank(b.cat)||a.exp.localeCompare(b.exp)):here.filter(p=>!q.length||match(words(p),q)),rest=stock.filter(ok);
   let last='';
+  $('nearList').className=near||tab==='gift'?'tidyList':'items allGifts';
   $('nearList').innerHTML=sorted.map((p,i)=>{let h='';if(near&&p.cat!==last){last=p.cat;h='<h2 class="nearMonth">'+Cats.label(p.cat)+' <small>'+count(sorted.filter(x=>x.cat===p.cat).length,'عرض','عروض')+'</small></h2>'}return h+cell(p,i)}).join('')||(rest.length?'':'<p class="allGone">'+(near&&(group==='med'||q.length)&&!Link.linked()?'افتح الموقع من لينك الفرع عشان تظهر الأصناف اللي لسه من غير عرض.':'مفيش حاجة هنا في فرع '+branches[branch]+'.')+'</p>');
   $('nearPlain').innerHTML=rest.length?'<details class="moreBox"'+(group||cat||month||q.length?' open':'')+'><summary>'+icon('date')+'تاريخها قريب ومن غير عرض <span>'+ar(rest.length)+'</span></summary><p>السعر العادي. ما تقولش للعميل على خصم. راجع التاريخ على العلبة.</p>'+Cats.order.filter(c=>rest.some(x=>x.cat===c)).map(c=>'<h3>'+Cats.label(c)+'</h3><ul class="plainList">'+rest.filter(x=>x.cat===c).map(plainRow).join('')+'</ul>').join('')+'</details>':'';
   $('nearGone').innerHTML=Link.goneNote({products:base})

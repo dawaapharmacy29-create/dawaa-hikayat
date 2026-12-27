@@ -80,7 +80,7 @@ const Find=(()=>{
  // Called after a page is drawn: show the product the doctor picked.
  function land(){
   if(!goal)return;const {slot,code}=goal;goal=null;
-  const el=(screen==='near'&&document.querySelector('[data-near="'+code+'"] .product'))||document.querySelector((slot?'#batch'+slot+' ':'')+'.product[data-code="'+code+'"]')||$('batch'+slot);if(!el)return;
+  const el=(screen==='near'&&document.querySelector('[data-near="'+code+'"] .tidy,[data-near="'+code+'"] .product'))||document.querySelector((slot?'#batch'+slot+' ':'')+':is(.product,.tidy)[data-code="'+code+'"]')||$('batch'+slot);if(!el)return;
   if(slot==='more')$('batchmore').open=true;
   el.scrollIntoView({block:'start'});
   if(el.dataset.code){el.classList.add('found');setTimeout(()=>el.classList.remove('found'),4000)}

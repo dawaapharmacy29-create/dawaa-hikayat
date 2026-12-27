@@ -40,28 +40,20 @@ const Brand=(()=>{
  function text(k,b){
   return '❤️ دلّع نفسك مع دواء\nعروض '+table[k][0]+' لحد '+until()+':\n'+[...b.singles.map(p=>'• '+plain(p)+(p.pack?' (عرض '+p.pack+')':'')+': '+p.now+' جنيه'+(p.was?' بدل '+p.was:'')),...b.bundles.map(p=>'🎁 '+p.mainName+' + '+p.giftName+' هدية: '+p.price+' جنيه بدل '+p.was)].join('\n')+'\nالكمية محدودة. ابعتلنا هنا ونحجزهولك.'
  }
- const row=(p,id,name,price,was,note)=>'<button type="button" class="offerRow" data-offer="'+esc(id)+'"><span>'+esc(name)+'<small><bdi>'+esc(p.code+(p.gift?' + '+p.gift:''))+'</bdi>'+(note?' · '+note:'')+'</small></span><b>'+price+' جنيه'+(was?' <s>'+was+'</s>':'')+'</b></button>';
- const cardId=p=>p.code+(p.gift?'+'+p.gift:'');
  let now='';
  function show(s){
   const k=Object.keys(table).find(k=>slug(k)===s);if(!k){location.hash='today';return}
   now=k;messages=[];activeProducts=[];
   const b=get(k),p=percent(b),offer=b.singles.length+b.bundles.length;
   document.title=table[k][0]+' | صيدليات دواء';
-  const part=(t,rows)=>rows.length?'<h2 class="nearMonth">'+t+'</h2><div class="offerList">'+rows.join('')+'</div>':'';
+  const part=(t,l,cards)=>l.length?'<h2 class="nearMonth">'+t+' <small>'+ar(l.length)+'</small></h2><div class="tidyList">'+cards.join('')+'</div>':'';
+  const one=p=>'❤️ دلّع نفسك مع دواء\n'+plain(p)+(p.pack?' (عرض '+p.pack+')':'')+'\n'+(p.was?'بدل '+p.was+' بقى '+p.now:'السعر '+p.now)+' جنيه.\nالكمية محدودة. ابعتلنا هنا ونحجزهولك.';
   main.innerHTML=Find.button+'<div class="topline">'+branchControl()+'</div><section class="brief"><div><h1>'+esc(table[k][0])+' <bdi>'+esc(k)+'</bdi></h1>'+(p?'<p class="count">خصم '+p+'% على الأصناف اللي تحت</p>':'')+'<p class="giftDates">'+(offer?'متاح في أي يوم لحد '+until()+'، أو لحد نفاد الكمية.':some(b)?'':'مفيش عروض على البراند ده في فرع '+branches[branch]+' دلوقتي.')+'</p></div></section>'
    +Link.goneNote({products:b.all})
-   +part('خصم على الصنف',b.singles.map(p=>row(p,cardId(p),plain(p),p.now,p.was,p.pack?'عرض <bdi>'+esc(p.pack)+'</bdi>':'')))
-   +part('الباندل: علبة والتانية هدية',b.bundles.map(p=>row(p,cardId(p),p.mainName+' + '+p.giftName+' هدية',p.price,p.was,p.alone?'لوحده '+p.alone+' جنيه':'')))
-   +part('تاريخ قريب بسعر خاص',b.near.map(p=>row(p,p.id,p.name,p.gift?p.price:p.now,p.was,'صلاحية '+expiry(p.exp))))
    +(offer?'<div class="brandCopy">'+copyButton(text(k,b),'نسخ كل عروض '+esc(table[k][0]))+'</div>':'')
-   +(some(b)?'<h2 class="nearMonth">التصميمات والفيديوهات</h2><div class="items allGifts">'+[...b.singles,...b.bundles].map((p,i)=>product(p,i)).join('')+b.near.map((p,i)=>Near.cell(p,i+offer)).join('')+'</div>':'')
+   +part('خصم على الصنف',b.singles,b.singles.map(p=>tidy(p,one(p))))
+   +part('الباندل: علبة والتانية هدية',b.bundles,b.bundles.map(p=>tidy(p,giftText(p))))
+   +part('تاريخ قريب',b.near,b.near.map(Near.cell))
  }
- function click(d){
-  if(d.offer==null)return false;
-  const el=[...document.querySelectorAll('.product')].find(x=>x.dataset.code===d.offer&&!x.closest('[data-near]'))||[...document.querySelectorAll('[data-near]')].find(x=>x.dataset.near===d.offer);
-  if(el){el.scrollIntoView({block:'start'});el.classList.add('found');setTimeout(()=>el.classList.remove('found'),4000)}
-  return true
- }
- return {table,keys,names,card,show,click,offers,redraw:()=>show(slug(now)),list:()=>{const b=get(now);return [...b.all,...Near.open()]}}
+ return {table,keys,names,card,show,offers,redraw:()=>show(slug(now)),list:()=>{const b=get(now);return [...b.all,...Near.open()]}}
 })();
