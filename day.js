@@ -208,7 +208,7 @@ document.addEventListener('click',e=>{
  else if(d.kind){kind=d.kind;messages=[];activeProducts=[];showGifts()}
  else if(Near.click(d))return;
  else if(d.find!=null)Find.open();
- else if(d.guide!=null)openView('شرح نشر الاستوريز','<video controls playsinline autoplay muted src="guide/stories-guide-cap.mp4" poster="guide/stories-guide-cap.jpg" aria-label="فيديو شرح نشر الاستوريز، من غير صوت"></video>');
+ else if(d.guide!=null)openView('شرح نشر الاستوريز','<video controls playsinline autoplay muted src="guide/stories-guide-v3.mp4" poster="guide/stories-guide-v3.jpg" aria-label="فيديو شرح نشر الاستوريز، من غير صوت"></video>');
  else if(d.batch!=null)bundle(btn);
  else if(Link.click(btn))return;
  else if(d.tab)location.hash='services/'+d.tab;
