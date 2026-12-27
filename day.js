@@ -88,7 +88,7 @@ function textCard(title,text){
 const dayTexts=d=>{const on=new Set(d.batches.flatMap(t=>live(t)).map(p=>p.spare));return d.captions.filter(c=>!c.spare||on.has(c.spare)).map(c=>[c.title,Link.caption(c)]).filter(c=>c[1].trim())};
 function showDay(){
  const isNow=screen==='today',d=day?.branches[branch],ps=d?.batches.flatMap(t=>live(t));
- let heading=Find.button+'<div class="topline">'+branchControl();
+ let heading=(isNow?'<button type="button" class="guide" data-guide>'+icon('video')+'<span>شرح نشر الاستوريز</span><small>دقيقة</small></button>':'')+Find.button+'<div class="topline">'+branchControl();
  if(!isNow){
   const choices=plan.days.filter(d=>d.date!==iso);
   heading+='<label class="pick">'+icon('date')+'<select id="dateChoice" aria-label="اختار اليوم">'+choices.map(d=>'<option '+(d.date===day?.date?'selected ':'')+'value="'+d.date+'">'+esc(pretty(d.date))+(d.date<iso?' · فات':'')+'</option>').join('')+'</select></label>'
@@ -175,7 +175,7 @@ function changeBranch(b){
 async function bundle(el){
  await Link.refresh(true);el=document.querySelector('[data-batch="'+el.dataset.batch+'"]');if(!el)return;
  const group=day.branches[branch].batches[+el.dataset.batch],rows=rowsOf(group),title=el.innerHTML;
- const name='Dawaa-'+day.date+'-'+branch+'-'+slotName(+el.dataset.batch)+'00.zip';
+ const name='Dawaa-'+day.date+'-'+branch+(day.branches[branch].batches.length>1?'-'+slotName(+el.dataset.batch)+'00':'')+'.zip';
  el.disabled=true;const zip=storyZip();let i=0;
  try{
   for(const r of rows){
@@ -208,6 +208,7 @@ document.addEventListener('click',e=>{
  else if(d.kind){kind=d.kind;messages=[];activeProducts=[];showGifts()}
  else if(Near.click(d))return;
  else if(d.find!=null)Find.open();
+ else if(d.guide!=null)openView('شرح نشر الاستوريز','<video controls playsinline autoplay muted src="guide/stories-guide-11.mp4" poster="guide/stories-guide-11.jpg" aria-label="فيديو شرح نشر الاستوريز، من غير صوت"></video>');
  else if(d.batch!=null)bundle(btn);
  else if(Link.click(btn))return;
  else if(d.tab)location.hash='services/'+d.tab;
