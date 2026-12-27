@@ -35,7 +35,7 @@ const Link=(()=>{
  const busy=()=>!!document.querySelector('dialog[open],[data-batch]:disabled,.fileStatus a')||[...document.querySelectorAll('video')].some(v=>!v.paused);
  function redraw(){
   if(screen==='services'||!plan)return;
-  const y=scrollY,open=$('texts')?.open;messages=[];activeProducts=[];screen==='gifts'?showGifts():screen==='near'?Near.show():showDay();
+  const y=scrollY,open=$('texts')?.open;messages=[];activeProducts=[];screen==='gifts'?showGifts():screen==='near'?Near.show():screen==='brand'?Brand.redraw():showDay();
   if(open&&$('texts'))$('texts').open=true;window.scrollTo(0,y)
  }
  let drawn='';
@@ -48,6 +48,13 @@ const Link=(()=>{
   draw(force)
  }
  function changed(){state=blank;online=false;drawn='';refresh(true)}
+ // Near-expiry boxes without an offer come from the stock file, and only for a branch opened by its link.
+ const stock={};
+ function near(){
+  const b=branch,k=key();if(TRIAL||!k)return [];
+  if(!stock[b]){stock[b]=[];rpc('campaign_near_list_v1',{p_branch:b,p_key:k}).then(r=>{if(!r.ok)return;stock[b]=r.items;if(b===branch&&screen==='near')redraw()}).catch(()=>{delete stock[b]})}
+  return stock[b]
+ }
  async function start(){
   take();
   await refresh(true);drawn=sig();
@@ -97,7 +104,7 @@ const Link=(()=>{
   menu.showModal()
  }
  const time=i=>day.branches[branch].batches[i].time;
- const find=code=>(screen==='gifts'?gifts():screen==='near'?Near.list():[...day.branches[branch].batches.flatMap(t=>t.products),...(day.branches[branch].more||[])]).flatMap(items).find(p=>p.code===code);
+ const find=code=>(screen==='gifts'?gifts():screen==='near'?Near.list():screen==='brand'?Brand.list():[...day.branches[branch].batches.flatMap(t=>t.products),...(day.branches[branch].more||[])]).flatMap(items).find(p=>p.code===code);
  function click(btn){
   const d=btn.dataset;
   if(d.publish!=null){
@@ -118,7 +125,7 @@ const Link=(()=>{
  }
  function goneNote(t){
   const list=t.products.flatMap(items).filter((p,i,a)=>gone(p.code)&&a.findIndex(q=>q.code===p.code)===i);if(!list.length)return '';
-  return '<div class="goneNote">'+list.map(p=>{const m=marked(p.code);return '<div><span>اتشال (خلص أو فاضل أقل من 2): <b>'+esc(p.name||p.code)+'</b></span>'+(m&&(screen==='today'||screen==='near')&&!state.stock_out.includes(p.code)?'<button data-back="'+esc(p.code)+'">رجّعه</button>':'')+'</div>'}).join('')+(screen==='today'?'<small>لو نزّلت الاستوري بتاعته، امسحها من الحالة.</small>':'')+'</div>'
+  return '<div class="goneNote">'+list.map(p=>{const m=marked(p.code);return '<div><span>اتشال (خلص أو فاضل أقل من 2): <b>'+esc(p.name||p.code)+'</b></span>'+(m&&(screen==='today'||screen==='near'||screen==='brand')&&!state.stock_out.includes(p.code)?'<button data-back="'+esc(p.code)+'">رجّعه</button>':'')+'</div>'}).join('')+(screen==='today'?'<small>لو نزّلت الاستوري بتاعته، امسحها من الحالة.</small>':'')+'</div>'
  }
  function batchFoot(i){
   if(TRIAL)return '<p class="offline" role="note">نسخة تجربة: زر "تم النشر" وزر "خلص" بيظهروا على موقع الدكاترة بس.</p>';
@@ -128,5 +135,5 @@ const Link=(()=>{
   return '<div class="batchFoot">'+(p?'<span class="published">'+icon('check')+'اتنشرت · '+(p.by?esc(p.by)+' · ':'')+clock(p.at)+'</span>'+(who&&who.name===p.by?'<button class="undo" data-unpublish="'+i+'">تراجع</button>':''):'<button class="done" data-publish="'+i+'">'+icon('check')+'تم نشر الدفعة</button>')+'</div>'
  }
  function caption(c){return c.lines?c.text.split('\n').filter((l,n)=>!c.lines[n]||![].concat(c.lines[n]).some(gone)).join('\n'):c.text}
- return {take,gone,out,items,refresh,changed,start,click,header,goneNote,batchFoot,caption}
+ return {near,linked:()=>state.linked,take,gone,out,items,refresh,changed,start,click,header,goneNote,batchFoot,caption}
 })();
