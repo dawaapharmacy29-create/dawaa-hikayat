@@ -52,3 +52,37 @@ dialog{border:0;border-radius:18px;padding:0;width:min(94%,520px);max-width:94%;
 .tidy .off{background:#ffe08a;color:#5b3b00;border-radius:99px;padding:2px 12px;font-weight:700;font-size:.88rem}.tidy .off.gifted{background:var(--teal);color:white}.prices{display:flex;align-items:stretch;gap:8px}.prices span{display:grid;align-content:center;padding:5px 11px;border-radius:10px;background:#f1f4f4;line-height:1.35}.prices small{font-size:.78rem;color:var(--sub)}.prices s{font-size:1.05rem;color:var(--sub)}.prices .after{background:var(--pale);color:var(--deep)}.prices b{font-size:1.25rem;font-weight:800}.prices i{font-style:normal;font-size:.82rem;font-weight:600}
 .facts{list-style:none;margin:0;padding:0;font-size:.88rem;line-height:1.65;color:var(--ink)}.tidy .hint{grid-column:1/-1;background:var(--sand);color:var(--warn);border-radius:9px;padding:7px 11px;font-size:.87rem;line-height:1.65}.tidy .hint.say{background:var(--bg);color:var(--ink)}.tidy .acts{grid-column:1/-1;display:flex;gap:8px}.tidy .acts>*{flex:1 1 0;min-width:0;width:auto;padding-inline:8px;min-height:44px;font-size:.9rem;margin:0;justify-content:center}.moreBox .tidyList{padding:0 14px}
 .tidy .gone>*{min-height:40px;font-size:.85rem;line-height:1.4;padding-block:4px}
+
+/* Simpler daily offer cards: keep name, price and customer reply up front. */
+.items{grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));max-width:none}
+.product{display:block;padding:13px}
+.productLead{display:grid;grid-template-columns:84px minmax(0,1fr);gap:11px;align-items:start}
+.productLead>.picture{grid-column:1;grid-row:1}
+.productLead>.picture img{width:84px;height:auto;aspect-ratio:9/16;object-fit:cover}
+.productMain{display:grid;gap:7px;min-width:0;align-content:start}
+.productMain .tag{margin-bottom:0}
+.productMain h3{display:block;font-size:1rem;color:var(--ink);line-height:1.5;padding:0}
+.productMain h3 bdi{font:inherit;color:inherit}
+.productCode{color:var(--sub);font-size:.82rem}
+.productMain .deal{padding:7px 9px}
+.productMain .deal b{font-size:1rem}
+.productCap{grid-column:1/-1;margin-top:9px;padding:9px 10px;border-radius:10px;background:#fff6dc;border:1px solid #ffdc7d}
+.productCap>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.productCap>div b{font-size:.84rem;color:#063c42}
+.productCap p{margin-top:5px;font-weight:700;line-height:1.5;font-size:.91rem}
+.productCap button{min-height:38px;padding:5px 10px;background:#ffdc7d;color:#063c42}
+.productDetails{grid-column:1/-1;margin-top:10px;border-top:1px solid var(--line)}
+.productDetails summary{min-height:42px;padding-inline:2px;font-size:.91rem;color:var(--deep);font-weight:700}
+.productExtra{display:grid;gap:10px;padding:2px 0 4px}
+.productExtra .reel{padding-top:8px}
+.productActions{display:flex;gap:8px}
+.productActions .download{flex:1}
+.productExtra .gone{display:grid;gap:7px}
+@media(max-width:760px){
+ .items{grid-template-columns:1fr}
+ .product{padding:12px}
+ .productLead{grid-template-columns:78px minmax(0,1fr);gap:10px}
+ .productLead>.picture img{width:78px}
+ .productMain h3{font-size:.95rem}
+ .productCap{margin-top:7px}
+}
