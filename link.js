@@ -9,6 +9,34 @@ const Link=(()=>{
  me=store.get();
  // The branch link carries its private key after the #, which browsers never send to the site itself.
  const key=()=>read('link.'+branch);
+ // Counts only. No staff ID, content, URL, customer or per-device identifier.
+ const counted=new Set(),lastTap=new Map();
+ function record(kind,b=branch){
+  try{
+   if(TRIAL||!online||!state.linked||b!==branch||!['shukri','shami'].includes(b))return;
+   const k=key();
+   if(!/^[0-9a-f]{24}$/.test(k||''))return;
+   if(kind==='open'){
+    if(counted.has(b))return;
+    counted.add(b);
+   }else{
+    const tap=b+'|'+kind,now=Date.now();
+    if(now-(lastTap.get(tap)||0)<350)return;
+    lastTap.set(tap,now);
+   }
+   void fetch(DAWAA_API.url+'/functions/v1/youssef-telegram/activity',{
+    method:'POST',mode:'cors',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
+    cache:'no-store',keepalive:true,headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({branch:b,key:k,kind})
+   }).catch(()=>{});
+  }catch{}
+ }
+ document.addEventListener('click',ev=>{
+  if(!ev.isTrusted||ev.button!==0||!ev.target?.closest)return;
+  const item=ev.target.closest('button[data-copy],button[data-batch],a.download[download],a[data-prepared][download]');
+  if(!item||item.disabled||item.getAttribute('aria-disabled')==='true')return;
+  record(item.hasAttribute('data-copy')?'copy':'download');
+ },{capture:true,passive:true});
  function take(){
   const m=/^#k=(shami|shukri)\.([0-9a-f]{24})$/.exec(location.hash);if(!m)return false;
   branch=m[1];save('branch',branch);save('link.'+branch,m[2]);
@@ -43,7 +71,7 @@ const Link=(()=>{
  async function refresh(force){
   if(TRIAL)return;
   const v=++version,b=branch;
-  try{const s=await rpc('campaign_site_state_v2',{p_branch:b,p_key:key()});if(v!==version||b!==branch)return;if(!s.ok)throw Error();state=s;online=true}
+  try{const s=await rpc('campaign_site_state_v2',{p_branch:b,p_key:key()});if(v!==version||b!==branch)return;if(!s.ok)throw Error();state=s;online=true;record('open',b)}
   catch{if(v!==version)return;online=false}
   draw(force)
  }
