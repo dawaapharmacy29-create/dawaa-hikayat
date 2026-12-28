@@ -3,7 +3,7 @@
 const Link=(()=>{
  const blank={linked:false,doctors:[],stock_out:[],marked_out:[],published:[]};
  let state=blank,online=false,version=0,me={};
- const NOLINK='افتح الموقع من لينك الفرع اللي المدير بعته، وساعتها أسماء الدكاترة هتظهرلك.';
+ const NOLINK='لتسجيل النشر أو نفاد صنف، افتح لينك الفرع من المدير.';
  const ERR={link:NOLINK,doctor:'الاسم ده مش من دكاترة الفرع دلوقتي. حدّث الصفحة.',plan:'الدفعة دي مش في جدول النهارده. حدّث الصفحة.',owner:'الدكتور اللي سجّل النشر بس هو اللي يقدر يرجع فيه.'};
  const store={get(){try{return JSON.parse(sessionStorage.getItem('dawaa.me')||'{}')}catch{return {}}},set(v){try{sessionStorage.setItem('dawaa.me',JSON.stringify(v))}catch{}}};
  me=store.get();
@@ -68,6 +68,10 @@ const Link=(()=>{
  }
  let drawn='';
  function draw(force){if(sig()===drawn||(!force&&busy()))return;drawn=sig();redraw()}
+ function syncChanges(){
+  if(!drawn||sig()===drawn)return false;
+  draw(true);return true
+ }
  async function refresh(force){
   if(TRIAL)return;
   const v=++version,b=branch;
@@ -84,7 +88,8 @@ const Link=(()=>{
   return stock[b]
  }
  async function start(){
-  take();
+  const route=/^#today-(shami|shukri)$/.exec(location.hash);
+  if(route){branch=route[1];save('branch',branch)}else take();
   await refresh(true);drawn=sig();
   setInterval(()=>{if(!document.hidden)refresh()},60000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
@@ -148,20 +153,23 @@ const Link=(()=>{
   return true
  }
  function header(n){
-  if(TRIAL)return '';
-  return '<div class="status"><span class="progress">'+(n===1?(state.published.length?'استوريز النهارده اتنشرت':'استوريز النهارده لسه ما اتنشرتش'):'اتنشر '+ar(state.published.length)+' من '+ar(n)+' دفعات')+'</span></div>'
+  if(TRIAL||!online)return '';
+  const count=state.published.length;
+  const label=n===1?(count?'تم النشر':'لم يُسجّل النشر'):'اتنشر '+ar(count)+' من '+ar(n)+' دفعات';
+  return '<span class="publishState">'+(count===n?icon('check'):'')+label+'</span>'
  }
  function goneNote(t){
   const list=t.products.flatMap(items).filter((p,i,a)=>gone(p.code)&&a.findIndex(q=>q.code===p.code)===i);if(!list.length)return '';
   return '<div class="goneNote">'+list.map(p=>{const m=marked(p.code);return '<div><span>اتشال (خلص أو فاضل أقل من 2): <b>'+esc(p.name||p.code)+'</b></span>'+(m&&(screen==='today'||screen==='near'||screen==='brand')&&!state.stock_out.includes(p.code)?'<button data-back="'+esc(p.code)+'">رجّعه</button>':'')+'</div>'}).join('')+(screen==='today'?'<small>لو نزّلت الاستوري بتاعته، امسحها من الحالة.</small>':'')+'</div>'
  }
- function batchFoot(i){
+ function batchFoot(i,hasStories=true){
   if(TRIAL)return '<p class="offline" role="note">نسخة تجربة: زر "تم النشر" وزر "خلص" بيظهروا على موقع الدكاترة بس.</p>';
-  if(!online)return '<p class="offline" role="note">مفيش اتصال بالتطبيق، فالأصناف اللي خلصت ممكن تكون لسه ظاهرة. راجع المتاح قبل النشر.</p><div class="batchFoot"><button class="done" data-publish="'+i+'">'+icon('check')+'تم نشر الدفعة</button></div>';
+  if(!hasStories&&!state.published.some(p=>p.slot===i))return '';
+  if(!online)return '<div class="batchFoot"><button class="done" data-publish="'+i+'">'+icon('check')+'تم نشر الدفعة</button></div>';
   const p=state.published.find(p=>p.slot===i),who=doctor();
   if(!state.linked&&!p)return '<p class="offline" role="note">'+NOLINK+'</p>';
   return '<div class="batchFoot">'+(p?'<span class="published">'+icon('check')+'اتنشرت · '+(p.by?esc(p.by)+' · ':'')+clock(p.at)+'</span>'+(who&&who.name===p.by?'<button class="undo" data-unpublish="'+i+'">تراجع</button>':''):'<button class="done" data-publish="'+i+'">'+icon('check')+'تم نشر الدفعة</button>')+'</div>'
  }
  function caption(c){return c.lines?c.text.split('\n').filter((l,n)=>!c.lines[n]||![].concat(c.lines[n]).some(gone)).join('\n'):c.text}
- return {near,linked:()=>state.linked,take,gone,out,items,refresh,changed,start,click,header,goneNote,batchFoot,caption}
+ return {near,connected:()=>online,syncChanges,linked:()=>state.linked,take,gone,out,items,refresh,changed,start,click,header,goneNote,batchFoot,caption}
 })();
