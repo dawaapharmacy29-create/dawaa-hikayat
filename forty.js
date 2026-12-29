@@ -13,7 +13,7 @@
   {code:'74258',brand:'VACATION',name:'غسول سيبيو',lines:['غسول فاكيشن','سيبيو كنترول'],size:'٢٠٠ مل',word:'غسول',base:295,note:'الغسول لوحده',hint:'تجربة منفصلة لشراء الغسول لوحده. ما تجمعهاش مع باكدج أو هدية.',hash:'f4a225da16e0950ba51848b70ad923bad022c992448d52616990a44e9e1727c6',
    mask:'M77 49 Q124 35 209 39 V106 L256 109 V192 Q284 192 284 201 V715 Q284 727 198 729 Q107 729 107 715 V202 Q107 193 134 192 V109 L166 105 V51 L78 58 Z',cx:195,off:360,scale:1.086,r:92}
  ];
- const variants={A:{rate:40,label:'خصم ٤٠٪'},B:{rate:40,label:'التوفير بالجنيه'},C:{rate:20,label:'خصم ٢٠٪'}};
+ const variants={A:{rate:40,label:'خصم ٤٠٪'},B:{rate:40,label:'التوفير بالجنيه'},D:{rate:30,label:'خصم ٣٠٪'},C:{rate:20,label:'خصم ٢٠٪'}};
  const amount=(p,v)=>Math.round(p.base*(100-variants[v].rate))/100;
  const num=x=>x.toLocaleString('ar-EG',{maximumFractionDigits:2});
  const loaded=new Map(),art=new Map();
@@ -61,7 +61,7 @@
  function round(g,x,y,w,h,r,fill){
    g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=fill;g.fill();
  }
- async function draw(p,v){
+ async function draw(p,v,draft){
    const [img]=await Promise.all([packshot(p),ready]);
    const c=document.createElement('canvas');c.width=1080;c.height=1920;
    const g=c.getContext('2d',{alpha:false});g.imageSmoothingQuality='high';
@@ -99,8 +99,8 @@
    const band=g.createLinearGradient(120,0,956,0);
    band.addColorStop(0,'#dca447');band.addColorStop(.18,'#ffe9a5');band.addColorStop(.58,'#fff0b9');band.addColorStop(1,'#f6bf5a');
    round(g,123,1562,834,132,66,band);
-   type(g,'للحجز ابعت «'+p.word+'»',540,1626,62,737,'#032934');
-   type(g,'فرع شكري   •   مسودة للمراجعة',540,1774,39,824,'#c1e5e2','arabic',700);
+   type(g,'للحجز ابعت «'+(draft?draft.ref:p.word)+'»',540,1626,62,737,'#032934');
+   type(g,draft?'فرع '+draft.branch+'   •   '+draft.day+'   •   مسودة للمراجعة':'فرع شكري   •   مسودة للمراجعة',540,1774,39,824,'#c1e5e2','arabic',700);
    return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('image')),'image/jpeg',.96));
  }
  function story(p,v){
@@ -109,6 +109,17 @@
    return art.get(k);
  }
 
+ // Campaign uses the same verified assets and typography as the five original drafts.
+ if(document.getElementById('campaign')){
+   window.DawaaDrafts={
+     items,
+     render(p,rate,details){
+       if(![30,40].includes(rate)||!details?.ref)throw Error('Invalid campaign draft');
+       return draw(p,rate===30?'D':'A',details);
+     }
+   };
+   return;
+ }
  const records=new Map();
  let item=items[0],mode='words',serial=0,urls=[],timer;
  const names={words:['النسبة','التوفير'],price:['٢٠٪','٤٠٪']};
@@ -208,3 +219,4 @@
  render();
 
 })();
+

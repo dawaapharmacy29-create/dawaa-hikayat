@@ -36,7 +36,7 @@ for branch in example["branches"].values():
             for file in (product["design"], product.get("reel", {}).get("file")):
                 if file and file not in media:
                     media[file] = data_uri(file)
-page = text("index.html").replace('<a href="forty.html">تجربة ٤٠٪ لفرع شكري</a> · ', '')
+page = text("index.html").replace('<a href="campaign.html">حملة ٣ أيام للفرعين</a> · ', '').replace('<a href="forty.html">تجربة ٤٠٪ لفرع شكري</a> · ', '')
 page = page.replace("default-src 'self';", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:;")
 page = page.replace("'self' blob:", "data: blob:").replace("connect-src 'self'", "connect-src data: blob:")
 page = page.replace('art/dawaa.png',data_uri('art/dawaa.png'))

@@ -5,7 +5,7 @@ const path=require('path');
 const root=process.argv[2]||'.';
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const uri=(p,type)=>'data:'+type+';base64,'+fs.readFileSync(path.join(root,p)).toString('base64');
-let page=read('forty.html').replace(/<a href="[^"]+">استوديو العروض<\/a>/,'').replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/,`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src data:; object-src 'none'; base-uri 'none'; form-action 'none'">`).replace(/<script defer[^>]+><\/script>/g,'');
+let page=read('forty.html').replace(/<a id="campaignLink"[^>]*>[^<]*<\/a>/,'').replace(/<a href="[^"]+">استوديو العروض<\/a>/,'').replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/,`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src data:; object-src 'none'; base-uri 'none'; form-action 'none'">`).replace(/<script defer[^>]+><\/script>/g,'');
 const fonts=read('fonts.css').replace(/url\((fonts\/[\w-]+\.woff2)\)/g,(_,p)=>`url(${uri(p,'font/woff2')})`);
 page=page.replace(/<link rel="stylesheet" href="fonts.css">/,()=>'<style>'+fonts+'</style>').replace(/<link rel="stylesheet" href="forty.css">/,()=>'<style>'+read('forty.css')+'</style>');
 const code=read('forty.js');

@@ -1,0 +1,72 @@
+<!doctype html>
+<html dir="rtl" lang="ar-EG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>حكايات دواء | حملة ٣ أيام</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="campaign.css">
+<script defer src="zip.js"></script>
+<script defer src="forty.js"></script>
+<script defer src="campaign-plan.js"></script>
+<script defer src="campaign.js"></script>
+</head>
+<body id="campaign">
+<header><div class="frame bar">
+ <div class="brand"><span><img src="art/dawaa.png" alt=""></span>حكايات دواء</div>
+ <nav aria-label="الاستوديو"><a href="./">استوديو العروض</a><a href="forty.html">مسودات شكري</a><b>حملة ٣ أيام</b></nav>
+ <span class="review">للمراجعة فقط</span>
+</div></header>
+<main class="frame">
+ <section class="heading bar">
+  <div><h1>عروض الـ٣ أيام</h1><p>عرض واحد لكل فرع يوميًا الساعة ١١ الصبح، والقياس بعد ٢٤ ساعة.</p></div>
+  <div class="tools">
+   <label class="calendar">بداية التجربة<input id="start" type="date" min="2026-12-29" max="2027-12-29" value="2026-12-30"></label>
+   <button class="primary" id="archive">تنزيل ٦ مسودات</button>
+  </div>
+ </section>
+ <div class="bar ribbon">
+  <div id="branches" class="seg" role="group" aria-label="الفرع"><button data-branch="shukri">فرع شكري</button><button data-branch="shami">فرع الشامي</button></div>
+  <a href="#measure">قياس المبيعات والربح</a>
+ </div>
+ <div id="days" aria-label="الأيام الثلاثة"></div>
+ <section class="surface featured" aria-label="تفاصيل العرض">
+   <div class="stage"><button id="preview" aria-label="تكبير تصميم العرض"><img id="photo" alt="تصميم العرض"></button><p id="loading" role="status">بنجهّز التصميم…</p></div>
+   <div class="offer">
+    <div class="bar"><div id="day"></div><span id="sku"></span></div>
+    <div><h2 id="product"></h2><div class="price" id="price"></div></div>
+    <div class="compare"><div class="seg" id="rates" role="group" aria-label="مقارنة الخصم"><button data-rate="30">خصم ٣٠٪</button><button data-rate="40">خصم ٤٠٪</button></div><small id="mode"></small></div>
+    <div class="caption"><div class="bar"><b>نص الحالة</b><bdi id="ref"></bdi></div><p id="copy"></p></div>
+    <div class="controls"><button id="save" class="primary">تنزيل المسودة</button><button id="choose">اختيار النسبة للخطة</button></div>
+   </div>
+   <aside>
+    <h2>قبل اعتماد العرض</h2>
+    <p id="hint"></p>
+    <label class="money">تكلفة العبوة في الفرع<input id="cost" inputmode="decimal" placeholder="بالجنيه" autocomplete="off"></label>
+    <div id="margin" role="status"></div>
+    <small>التكلفة للحساب على جهازك فقط. بتتمسح بعد تحديث الصفحة ومش بتدخل في ملف النتائج.</small>
+    <details><summary>مراجعة الفرع</summary><p>طابق العبوة والسعر والرصيد والصلاحية في بي كونكت. استبعد أي هدية أو خصم تاني على نفس الصنف. راجع تكلفة التوصيل وأي مصاريف إضافية.</p></details>
+   </aside>
+ </section>
+ <section class="surface" id="measure">
+  <div class="bar"><h2>قياس المبيعات والربح</h2><span id="who"></span></div>
+  <p id="instructions"></p>
+  <div class="analysis">
+   <div id="fields"></div>
+   <div id="score" role="status"></div>
+  </div>
+  <div class="bar storage">
+   <small id="stored">النتائج بتتحفظ على الجهاز الحالي بس. سيب أي رقم مجهول فاضي.</small>
+   <div class="controls"><button id="export">حفظ نتائج الفرعين</button><button id="import">استيراد النتائج</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+  </div>
+ </section>
+ <div class="bar portability"><a href="https://github.com/dawaapharmacy29-create/dawaa-hikayat/tree/offers-v2-dec29" target="_blank" rel="noopener noreferrer">مشروع العروض على GitHub</a><button id="source">تنزيل ملفات الحملة للتعديل</button></div>
+ <footer>مسودات منفصلة عن جدول الفريق. مفيش تعديل لأسعار البيع أو نشر تلقائي على واتساب. نتائج الأيام الثلاثة مؤشر أولي.</footer>
+</main>
+<dialog id="zoom" aria-label="التصميم بالحجم الكبير"><button id="close" aria-label="إغلاق">×</button><img id="big" alt="التصميم"></dialog>
+<dialog id="confirm"><p id="question"></p><div class="controls"><button id="ok" class="primary">تأكيد</button><button id="cancel">إلغاء</button></div></dialog>
+<div id="notice" role="status"></div>
+</body></html>

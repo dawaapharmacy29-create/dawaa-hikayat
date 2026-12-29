@@ -10,7 +10,7 @@ if len(sys.argv) != 2:
 dest = Path(sys.argv[1]).resolve()
 dest.mkdir(parents=True, exist_ok=False)
 plan = json.loads((root / "brand-days.json").read_text(encoding="utf-8"))
-assets = {f"designs/nx-{sku}.webp" for sku in ("83539","81043","76213","78033","74258")}
+assets = {f"designs/nx-{sku}.webp" for sku in ("81305","83539","81043","76213","78033","74258")}
 for day in plan["days"]:
     for branch in day["branches"].values():
         for batch in branch["batches"]:
@@ -25,7 +25,7 @@ for rel in sorted(assets):
     target = dest / path.relative_to(root)
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(path, target)
-for rel in ["index.html","forty.html","forty.css","forty.js","studio.js","studio.css","offer-plan.js","zip.js","fonts.css","brand-days.json","near.json"]:
+for rel in ["index.html","campaign.html","campaign-plan.js","campaign.css","campaign.js","forty.html","forty.css","forty.js","studio.js","studio.css","offer-plan.js","zip.js","fonts.css","brand-days.json","near.json"]:
     shutil.copyfile(root / rel, dest / rel)
 for name in ["art","fonts"]:
     shutil.copytree(root / name,dest / name)
