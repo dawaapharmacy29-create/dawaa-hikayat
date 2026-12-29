@@ -165,10 +165,10 @@ const Link=(()=>{
  function batchFoot(i,hasStories=true){
   if(TRIAL)return '<p class="offline" role="note">نسخة تجربة: زر "تم النشر" وزر "خلص" بيظهروا على موقع الدكاترة بس.</p>';
   if(!hasStories&&!state.published.some(p=>p.slot===i))return '';
-  if(!online)return '<div class="batchFoot"><button class="done" data-publish="'+i+'">'+icon('check')+'تم نشر الدفعة</button></div>';
+  if(!online)return '<div class="batchFoot"><button class="done" data-publish="'+i+'">'+icon('check')+'تم النشر</button></div>';
   const p=state.published.find(p=>p.slot===i),who=doctor();
-  if(!state.linked&&!p)return '<p class="offline" role="note">'+NOLINK+'</p>';
-  return '<div class="batchFoot">'+(p?'<span class="published">'+icon('check')+'اتنشرت · '+(p.by?esc(p.by)+' · ':'')+clock(p.at)+'</span>'+(who&&who.name===p.by?'<button class="undo" data-unpublish="'+i+'">تراجع</button>':''):'<button class="done" data-publish="'+i+'">'+icon('check')+'تم نشر الدفعة</button>')+'</div>'
+  if(!state.linked&&!p)return '<div class="batchFoot"><button type="button" class="done" disabled aria-describedby="publish-link-'+i+'">'+icon('check')+'تم النشر</button><p class="offline" id="publish-link-'+i+'" role="note">'+NOLINK+'</p></div>';
+  return '<div class="batchFoot">'+(p?'<span class="published">'+icon('check')+'اتنشرت · '+(p.by?esc(p.by)+' · ':'')+clock(p.at)+'</span>'+(who&&who.name===p.by?'<button class="undo" data-unpublish="'+i+'">تراجع</button>':''):'<button class="done" data-publish="'+i+'">'+icon('check')+'تم النشر</button>')+'</div>'
  }
  function caption(c){return c.lines?c.text.split('\n').filter((l,n)=>!c.lines[n]||![].concat(c.lines[n]).some(gone)).join('\n'):c.text}
  return {near,connected:()=>online,syncChanges,linked:()=>state.linked,take,gone,out,items,refresh,changed,start,click,header,goneNote,batchFoot,caption}
