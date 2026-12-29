@@ -77,7 +77,7 @@
    ${amount(p)}
    <small>${p.reel?.file?(p.reel.duo?'ريل مدمج':'ريل ثم صورة'):'صورة'}${/^\d+$/.test(p.code)?` · صنف <bdi>${p.code}</bdi>`:''}${p.until?' · آخر يوم '+dateText(p.until):''}</small>
    ${flagged(p)?`<div class="warn">${h(hint(p))}</div>`:''}
-   <div class="cardBottom">${btn('preview','التفاصيل','more','outline',p.ref)}</div>
+   <div class="cardBottom">${cardButtons(p)}</div>
   </div></article>`;
  function populate(){
    const day=current(),data=day.branches[branch];
@@ -102,7 +102,7 @@
    $('datebar').innerHTML=`<label class="date">${icon('day')}${dateText(date,true)}${icon('down')}<select aria-label="تاريخ الجدول" id="dates">${plan.days.map(d=>`<option value="${d.date}" ${date===d.date?'selected':''}>${dateText(d.date,true)}</option>`).join('')}</select></label>`+(date!==today()&&plan.days.some(d=>d.date===today())?btn('today','النهارده'):'');
    $('name').textContent=view==='day'?current().branches[branch].title:view==='library'?'مكتبة العروض':'نتائج الحالات';
    $('summary').innerHTML=stat('bag','فرع '+names[branch])+(view==='day'?stat('library',num(rows.length)+' حالات')+stat('clock',sets.length===1?sets[0].time:num(sets.length)+' دفعات'):stat('text',view==='library'?'حسب الفرع والتاريخ':'تسجيل يدوي على الجهاز'));
-   $('actions').innerHTML='';
+   $('actions').innerHTML=actions();
    $('toolbar').innerHTML=`<div class="tools"><div class="pair"><h2>${view==='day'?'حالات اليوم':view==='library'?'المكتبة':'متابعة الحجوزات'}</h2><span class="count" id="total"></span></div>
     <div class="toolsLeft">${view==='day'?`<div class="tabs">${toggles('order',[['smart','المقترح'],['original','الأصلي']],order)}</div>`:''}
     <label class="search">${icon('find')}<input type="search" value="${h(query)}" id="query" aria-label="بحث بالاسم أو الكود" placeholder="ابحث بالاسم أو الكود"></label></div></div>`;
@@ -118,11 +118,97 @@
      body+=sets.map((t,i)=>{
        const subset=visible.filter(p=>p.batch===i);
        if(!subset.length)return '';
-       return (sets.length>1?`<div class="bar"><h3>${h(t.time)}</h3></div>`:'')+`<div class="grid">${subset.map(p=>row(p,rows.indexOf(p))).join('')}</div>`;
+       return (sets.length>1?`<div class="bar"><h3>${h(t.time)}</h3>${btn('batch','تحميل الدفعة','download','outline',i)}</div>`:'')+`<div class="grid">${subset.map(p=>row(p,rows.indexOf(p))).join('')}</div>`;
      }).join('');
    }else body+=`<div class="grid">${visible.map(p=>row(p,rows.indexOf(p))).join('')}</div>`;
    $('feed').innerHTML=body+(!visible.length?empty:'');
  }
+
+
+ let busy=false;
+ const allowed=p=>!flagged(p)&&available(p,asOf(),out);
+ const disabled=p=>allowed(p)?'':'disabled title="العرض محتاج مراجعة"';
+ function cardButtons(p){
+   return btn('reply','نسخ الرد','copy','secondary',p.ref,disabled(p))+
+    btn('get','تحميل','download','dl outline',p.ref,'aria-label="تحميل الحالة" '+disabled(p))+
+    btn('preview','','more','more iconbtn outline',p.ref,'aria-label="التفاصيل والبدائل" title="التفاصيل والبدائل"');
+ }
+ function actions(){
+   if(view==='stats')return btn('export','حفظ نسخة','download','primary')+btn('import','استرجاع','import');
+   if(view==='library')return '';
+   return btn('dayPack','تحميل اليوم','download','primary')+btn('compose','رسالة العروض','text');
+ }
+ function asFile(blob,name){
+   const url=URL.createObjectURL(blob),a=document.createElement('a');
+   a.href=url;a.download=name;document.body.append(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),90000);
+ }
+ async function getBytes(path){
+   for(const url of urls(path)){
+     try{
+       const res=await fetch(url,{credentials:'same-origin',signal:AbortSignal.timeout(45000)});
+       if(!res.ok)continue;
+       const type=res.headers.get('Content-Type')||'';
+       if(type.includes('text/')||type.includes('json'))continue;
+       const bytes=new Uint8Array(await res.arrayBuffer());
+       if(bytes.length<12)continue;
+       const signature=String.fromCharCode(...bytes.slice(0,12));
+       if(/\.mp4$/i.test(path)?signature.includes('ftyp'):/^(RIFF....WEBP|\x89PNG|\xff\xd8)/s.test(signature))return bytes;
+     }catch{}
+   }
+   throw Error(path);
+ }
+ async function download(ps,button,pack=false,imageOnly=false){
+   if(busy)return alertUser('فيه تحميل شغال دلوقتي.');
+   if(!ps.length||ps.some(p=>!allowed(p)))return alertUser('راجع العروض المعلّقة الأول.');
+   const list=assets(imageOnly?ps.map(p=>({...p,reel:null})):ps);
+   if(!list.length)return alertUser('مفيش ملفات متاحة.');
+   const filename='Dawaa-'+scope()+'-'+ps[0].ref;
+   const old=button.innerHTML;
+   const zip=pack||list.length>1?storyZip():null;
+   const replyList=ps.map(p=>p.ref+' · '+title(p)+'\n'+reply(p,branch)).join('\n\n');
+   busy=true;button.disabled=true;
+   try{
+     let i=0;
+     for(const file of list){
+       button.textContent='تحميل '+num(++i)+' / '+num(list.length);
+       const bytes=await getBytes(file.path);
+       if(zip)zip.add(file.name,bytes);
+       else asFile(new Blob([bytes],{type:/\.mp4$/i.test(file.path)?'video/mp4':/\.png$/i.test(file.path)?'image/png':'image/webp'}),file.name);
+     }
+     if(zip){
+       zip.add('replies.txt',new TextEncoder().encode('\ufeff'+replyList));
+       asFile(zip.blob(),filename+'.zip');
+     }
+     alertUser('اتجهّز '+num(list.length)+' من ملفات الحالات.');
+   }catch(err){alertUser('تعذّر تحميل '+String(err.message).split('/').pop()+'، جرّب تاني. ما نزلناش مجموعة ناقصة.')}
+   finally{busy=false;button.innerHTML=old;button.disabled=false}
+ }
+ async function copy(text){
+   if(!text?.trim())return alertUser('اختار عرض الأول.');
+   try{await navigator.clipboard.writeText(text);alertUser('اتنسخ، راجع الرسالة قبل إرسالها.')}
+   catch{modal('انسخ النص يدويًا',`<textarea rows="9" id="manual" readonly>${h(text)}</textarea>`);$('manual').select()}
+ }
+ const selected=()=>[...dialog.querySelectorAll('input[type=checkbox]:checked')].map(el=>rows.find(x=>x.ref===el.value)).filter(p=>p&&allowed(p));
+ function updateMessage(){
+   const items=selected();
+   const body=items.map(p=>'• '+p.ref+' — '+parts(p).map(line).join(' / '));
+   $('draft').value=items.length?'عروض صيدليات دواء · فرع '+names[branch]+' · '+dateText(date)+'\n\n'+body.join('\n')+'\n\nابعتلنا كود العرض ونأكدلك المتاح للحجز 💚':'';
+ }
+ function choose(batch,forMessage){
+   const ps=batch===''?rows:sets[+batch].rows;
+   const packed=ps.filter(p=>!forMessage||sellable(p));
+   const warnings=packed.filter(p=>!allowed(p));
+   if(!packed.length)return alertUser('مفيش عروض متاحة دلوقتي.');
+   modal(forMessage?'جهّز رسالة العروض':'تحميل الحالات بالترتيب',`
+     <p>فرع ${names[branch]} · ${dateText(date)} · ${order==='smart'?'الترتيب المقترح':'الترتيب الأصلي'}</p>
+     ${warnings.length?`<div class="warn">مستبعد للمراجعة · ${h(warnings.map(p=>title(p)+' '+p.code).join('، '))}</div>`:''}
+     ${packed.map(p=>`<label class="check"><input type="checkbox" value="${p.ref}" ${allowed(p)?'checked':'disabled'}><span>${refs(p)} · ${h(title(p))}${price(p)>0?' · '+money(price(p)):''}</span></label>`).join('')}
+     ${forMessage?`<textarea aria-label="الرسالة" id="draft" rows="7"></textarea>${btn('copyDraft','نسخ الرسالة','copy','primary')}`:
+     `<p class="sub">هتنزل الصور والريلز في ملف ZIP بالترتيب، ومعاها ملف بالردود وأكواد الحجز. راجع الصوت والصورة والرصيد قبل النشر.</p>${btn('zip','تحميل المحدد','download','primary')}`}`);
+   if(forMessage)updateMessage();
+ }
+ dialog.addEventListener('change',e=>{if(e.target.type==='checkbox'&&$('draft'))updateMessage()});
 
 
  function preview(p,still=false){
@@ -135,6 +221,7 @@
     <div class="stack">${parts(p).map(q=>`<div>${h(line(q))}<br><small>${h([q.code,q.gift?'الهدية '+q.gift:'',q.alone?'لوحده '+money(q.alone):''].filter(Boolean).join(' · '))}</small></div>`).join('')}</div>
     ${p.reel?.review&&hint(p)!==p.reel.review?`<p class="warn">${h(p.reel.review)}</p>`:''}
     ${p.replaced?`<span class="note">بديل عن ${h(p.replaced)}</span>`:''}
+    ${allowed(p)?`<label>الرد المقترح<textarea rows="4" id="draft" aria-label="الرد المقترح">${h(reply(p,branch))}</textarea></label><div class="group">${btn('copyDraft','نسخ الرد','copy','primary')}${btn('get','تحميل الحالة','download','outline',p.ref)}${movie?btn('imageOnly','تحميل الصورة','download','outline',p.ref):''}</div>`:''}
     ${view==='day'&&!p.info?`<div class="stack"><small>محاكاة على جهازك للفرع واليوم المحددين</small>${[...new Set(codes(p))].map(c=>btn('out','جرّب نفاد '+(p.gift===c?'الهدية ':'الصنف ')+c,'box','outline',c)).join('')}</div>`:''}`);
  }
  document.addEventListener('input',e=>{if(e.target.id==='query'){query=e.target.value;visible=rows.filter(p=>match(p,query));feed()}});
@@ -144,6 +231,12 @@
    const {do:act,key:arg}=hit.dataset,p=rows.find(x=>x.ref===arg);
    if(act==='close')return dialog.close();
    if(act==='preview'||act==='still')return preview(p,act==='still');
+   if(act==='reply'&&p&&allowed(p))return copy(reply(p,branch));
+   if(act==='get'||act==='imageOnly')return download([p],hit,false,act==='imageOnly');
+   if(act==='copyDraft')return copy($('draft').value);
+   if(act==='compose')return choose('',true);
+   if(act==='dayPack'||act==='batch')return choose(arg,false);
+   if(act==='zip')return download(selected(),hit,true);
    if(act==='out'||act==='restore'){
      if(act==='out')out.add(arg);else out.clear();
      memory[key()]=[...out];dialog.close();render();alertUser(out.size?'اتغيرت المحاكاة بس':'رجعنا لخطة الفرع');return;
