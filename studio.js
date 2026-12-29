@@ -62,21 +62,94 @@
 
  const {shortlist,answer,saving,terms,edition,double}=window.Offers;
  const studioArt=p=>sellable(p)&&!flagged(p)&&p.design&&!p.items&&p.batch!=null&&price(p)>0;
+
+ // Source coordinates use a 760 × 760 window at (160,560) on the reviewed 1080 × 1920 masters.
+ // Each product keeps the original label, aspect ratio and actual packaging. No generated packshots.
+ const serumShape='M168 163 L168 83 C168 44 222 44 222 83 L222 163 H254 V285 Q271 285 271 294 V716 Q271 725 265 726 C236 731 143 731 125 726 Q118 725 118 716 V294 Q118 285 135 285 V163 Z';
+ const heroLayout={
+   '70509':{
+     bytes:84124,heading:'غسول ستارفيل',detail:'للوش والجسم  •  ٢٠٠ مل',
+     items:[{path:'M236 67 L523 66 Q528 80 526 93 C502 138 493 408 480 608 Q479 623 474 628 L474 714 Q474 724 465 725 C425 730 342 730 303 726 Q291 725 291 713 V629 Q285 626 285 606 C272 401 256 138 233 92 Z',cx:380,base:729,x:540,y:1405,scale:1.47,foot:148}]
+   },
+   '80633':{
+     bytes:124062,heading:'كريم الأرز من د. إلفيش',detail:'معاه غسول سيكا هدية',
+     items:[
+       {path:'M82 123 Q194 126 309 121 L309 135 C292 220 281 428 270 556 L269 629 Q269 646 258 647 Q200 654 142 645 Q132 644 132 628 L130 558 C117 401 98 220 82 123Z',cx:195,base:650,x:313,y:1355,scale:1.47,foot:110},
+       {path:'M427 77 L703 78 L702 103 C675 236 670 472 659 608 L654 636 L650 707 Q649 726 635 728 C604 731 538 730 510 728 Q496 727 495 709 L487 625 Q484 616 483 609 C468 420 453 235 427 103 Z',cx:565,base:730,x:701,y:1405,scale:1.48,foot:128}
+     ]
+   },
+   '81010':{
+     bytes:107788,heading:'زيوت تويست آند جو',detail:'معاها ماسك الشعر هدية',
+     items:[
+       {path:'M99 73 Q205 70 311 74 C289 279 280 432 271 623 V709 Q271 725 266 726 C222 729 172 729 127 726 Q121 726 121 712 L120 624 Q100 257 79 100 Q91 88 99 73 Z',cx:195,base:728,x:316,y:1365,scale:1.32,foot:119},
+       {path:'M522 183 L522 65 C522 46 611 48 611 65 L613 182 Q637 185 637 194 V283 L622 284 L659 348 Q677 369 677 389 L677 695 Q677 721 654 728 H474 Q453 721 453 697 L453 396 Q453 381 458 372 L508 284 L496 282 L498 194 Q500 184 522 183 Z',cx:565,base:729,x:704,y:1405,scale:1.43,foot:165}
+     ]
+   },
+   '75605':{
+     bytes:117836,heading:'رول أون ستارفيل',detail:'العبوة التانية بنص السعر',pair:true,
+     items:[{path:'M106 257 L254 241 Q312 243 372 256 L522 241 Q602 246 656 259 L657 729 L105 729 Z',cx:381,base:729,x:540,y:1378,scale:1.69,foot:456}]
+   },
+   '77588':{
+     bytes:115446,heading:'هيالورونيك فاكيشن',detail:'معاه سيروم فيتامين سي هدية',
+     items:[{path:serumShape,cx:195,base:729,x:350,y:1355,scale:1.32,foot:130},
+       {path:serumShape,sourceOffset:370,cx:195,base:729,x:698,y:1405,scale:1.43,foot:148}]
+   },
+   '76213':{
+     bytes:110042,heading:'سيروم كابيكسي',detail:'للرموش والحواجب  •  ١٠ مل',
+     items:[{path:'M105 53 L405 40 L455 57 V137 H528 V729 H446 V688 L134 707 L85 680 L84 93 Q101 71 105 53Z',cx:306,base:729,x:540,y:1405,scale:1.405,foot:284}]
+   }
+ };
+ const heroEligible=p=>studioArt(p)&&edition(p)&&heroLayout[p.code];
+ function paintHero(g,image,backdrop,p,b,layout,text,box){
+   const navy='#062835',teal='#006157';
+   g.drawImage(backdrop,0,0,1080,1920);
+   // The pharmacy's original horizontal lockup is part of the approved campaign master.
+   box(672,77,314,100,50,'white');
+   g.drawImage(image,740,126,237,76,694,84,270,86);
+   text('فرع '+names[b],208,128,45,277,navy,700);
+   text(layout.heading,540,250,77,918,navy);
+   text(layout.detail,540,347,51,900,teal,700);
+   const floorShadow=(x,y,r,h,alpha)=>{
+     g.save();g.translate(x,y);g.scale(r,h);
+     const shade=g.createRadialGradient(0,0,0,0,0,1);
+     shade.addColorStop(0,`rgba(1,49,55,${alpha})`);shade.addColorStop(1,'rgba(1,49,55,0)');
+     g.fillStyle=shade;g.fillRect(-1,-1,2,2);g.restore();
+   };
+   for(const item of layout.items){
+     const {path,cx,base,x,y,foot,scale,sourceOffset=0}=item;
+     floorShadow(x-14,y,foot*1.56,43,.20);
+     floorShadow(x,y-3,foot*1.23,14,.35);
+     g.save();g.translate(x,y);g.scale(scale,scale);g.translate(-cx,-base);
+     g.clip(new Path2D(path));
+     g.drawImage(image,-160-sourceOffset,-560);
+     g.restore();
+   }
+   const value=String(price(p));
+   const currency=layout.pair?'جنيه للاتنين':'جنيه';
+   g.font='800 137px latin';const w=g.measureText(value).width;
+   g.font='700 62px arabic';const unit=g.measureText(currency).width;
+   text(value,540+(unit+23)/2,1531,137,500,navy,800,true);
+   text(currency,540-(w+23)/2,1546,62,430,navy,700);
+   box(150,1640,780,141,71,navy);
+   text('للحجز ابعت',701,1710,56,353,'white',700);
+   text(p.ref,377,1710,77,316,'#71f1d8',800,true);
+ }
+
  const artCache=new Map();
- const fetchArt=async(p,b)=>{
-   const id=[b,p.ref,p.design,price(p),p.gift,p.was,p.pack].join('/');
+ const fetchArt=async(p,b,previous=false)=>{
+   const id=[previous?'v3':'v4',b,p.ref,p.design,price(p),p.gift,p.was,p.pack].join('/');
    if(artCache.has(id))return artCache.get(id);
-   const job=renderArt(p,b);
+   const job=renderArt(p,b,previous);
    artCache.set(id,job);
    if(artCache.size>12)artCache.delete(artCache.keys().next().value);
    try{return await job}catch(e){artCache.delete(id);throw e}
  };
- async function renderArt(p,b){
-   const sea=$('sea'), image=new Image();
+ async function renderArt(p,b,previous){
+   const layout=!previous&&heroEligible(p), backdrop=$(layout?'mintStudio':'sea'), image=new Image();
    const blob=new Blob([await getBytes(p.design)],{type:p.design.endsWith('.png')?'image/png':/\.jpe?g$/i.test(p.design)?'image/jpeg':'image/webp'});
    image.src=URL.createObjectURL(blob);
    try{
-     await Promise.all([image.decode(),sea.decode(),...['800 68px arabic','700 54px arabic','800 86px latin'].map(f=>document.fonts.load(f))]);
+     await Promise.all([image.decode(),backdrop.decode(),'fonts' in document?document.fonts.load('700 62px arabic'):null,...['800 68px arabic','700 54px arabic','800 86px latin'].map(f=>document.fonts.load(f))]);
      const c=document.createElement('canvas');c.width=1080;c.height=1920;
      const g=c.getContext('2d',{alpha:false});
      g.imageSmoothingQuality='high';g.textAlign='center';
@@ -90,9 +163,15 @@
        g.fillStyle=col;g.textBaseline='alphabetic';
        g.fillText(s,x,y+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2,max);
      };
+     const master=image.naturalWidth===1080&&image.naturalHeight===1920;
+     if(layout&&master&&layout.bytes===blob.size){
+       paintHero(g,image,backdrop,p,b,layout,text,box);
+     }else{
+     const sea=$('sea');
+     await sea.decode();
      g.drawImage(sea,0,0,1080,1920);
      const art=edition(p);
-     if(art&&image.naturalWidth===1080&&image.naturalHeight===1920){
+     if(art&&master&&heroLayout[p.code]?.bytes===blob.size){
        // Display the original pharmacy lockup and product photo at their source aspect ratio.
        g.save();g.beginPath();g.roundRect(655,118,334,100,50);g.clip();
        g.fillStyle=white;g.fillRect(655,118,334,100);
@@ -128,6 +207,7 @@
      text(p.ref,291,1660,72,301,white,800,true);
      box(111,1764,858,85,42,'rgba(3,27,41,.88)');
      text('فرع '+names[b]+'   •   هنأكد لك التوفر قبل الحجز',540,1807,39,793,white,700);
+     }
      return await new Promise((ok,no)=>c.toBlob(blob=>blob?ok(blob):no(Error('تعذّر تجهيز الصورة')),'image/jpeg',.955));
    }finally{URL.revokeObjectURL(image.src)}
  }
@@ -137,7 +217,7 @@
      el.dataset.started='1';
      const p=rows.find(p=>p.ref===el.dataset.art);
      if(!p)continue;
-     fetchArt(p,branch).then(blob=>{
+     fetchArt(p,branch,el.dataset.layout==='previous').then(blob=>{
        if(!el.isConnected)return;
        const url=URL.createObjectURL(blob);
        el.onload=el.onerror=()=>URL.revokeObjectURL(url);
@@ -146,9 +226,9 @@
    }
  }
  document.addEventListener('toggle',e=>{if(e.target.matches('details.dayAll[open]'))paintArt(e.target)},true);
- function previewArt(p,large=false){
+ function previewArt(p,large=false,previous=false){
    if(!studioArt(p))return pic(p,large);
-   return `<img class="${large?'media ':''}salesArt" data-art="${h(p.ref)}" alt="${h(title(p))} · ${h(p.ref)}" src="${h(urls(p.design)[0])}">`;
+   return `<img class="${large?'media ':''}salesArt" data-art="${h(p.ref)}" data-layout="${previous?'previous':'new'}" alt="${h(title(p))} · ${h(p.ref)}" src="${h(urls(p.design)[0])}">`;
  }
 
  const refs=p=>`<bdi class="ref">${h(p.ref)}</bdi>`;
@@ -190,7 +270,7 @@
    const subset=shortlist(t.rows.filter(allowed));
    return order==='original'?subset.sort((a,b)=>a.position-b.position):subset;
  };
- const describe=p=>double(p)?'العبوتين بـ'+money(price(p))+' · التانية بنص السعر':p.gift?p.giftName+' هدية':edition(p)?.hook||p.why||title(p);
+ const describe=p=>double(p)?'التانية بنص السعر':p.gift?p.giftName+' هدية':heroEligible(p)?.detail||edition(p)?.hook||p.why||title(p);
  function pitch(t,batch){
    const ps=picks(t);
    if(!ps.length||query.trim())return '';
@@ -519,12 +599,13 @@
  });
 
 
- function preview(p,still=false,original=false){
+ function preview(p,still=false,original=false,previous=false){
    const movie=!!p.reel?.file;
    modal(title(p),`
     <div class="between"><span>فرع ${names[branch]} · ${dateText(date)}</span>${refs(p)}</div>
     ${hint(p)?`<div class="warn">${h(hint(p))}</div>`:''}
-    ${original?pic(p,true):movie&&!still?video(p):previewArt(p,true)}
+     ${previous?`<div class="pairPreview" role="group" aria-label="مقارنة التصميمين"><figure><figcaption>التصميم الجديد</figcaption>${previewArt(p,true)}</figure><figure><figcaption>التصميم السابق</figcaption>${previewArt(p,true,true)}</figure></div>`:original?pic(p,true):movie&&!still?video(p):previewArt(p,true)}
+    ${heroEligible(p)&&still&&!original?`<div class="compareDesign">${toggles('style',[['fresh','التصميم الجديد'],['previous','قارن بالسابق']],previous?'previous':'fresh')}<small>المقارنة للمعاينة. التحميل بالتصميم الجديد.</small></div>`:''}
     ${studioArt(p)?`<div class="group">${btn(original?'still':'source',original?'صورة الحجز':'قارن بالأصل','library','outline',p.ref)}${btn('imageOnly','نزّل صورة الحجز','download','primary',p.ref)}</div>`:''}
     ${movie&&!original?btn(still?'previewVideo':'still',still?'شوف الريل':'شوف الصورة',still?'play':'library','outline',p.ref):''}
     <div class="stack">${parts(p).map(q=>`<div>${h(line(q))}<br><small>${h([q.code,q.gift?'الهدية '+q.gift:'',q.alone?'لوحده '+money(q.alone):''].filter(Boolean).join(' · '))}</small></div>`).join('')}</div>
@@ -540,6 +621,11 @@
    const {do:act,key:arg}=hit.dataset,p=rows.find(x=>x.ref===arg);
    if(act==='close')return dialog.close();
    if(act==='preview'||act==='still'||act==='source'){preview(p,studioArt(p)||act==='still',act==='source');paintArt(dialog);return}
+   if(act==='style'){
+     const shown=rows.find(x=>x.ref===dialog.querySelector('img[data-art]')?.dataset.art);
+     if(shown&&heroEligible(shown)){preview(shown,true,false,arg==='previous');paintArt(dialog)}
+     return;
+   }
    if(act==='previewVideo'){preview(p,false);return}
    if(act==='edit')return statsEditor(all.find(item=>item.ref===arg));
    if(act==='save')return saveRow(all.find(item=>item.ref===arg));
