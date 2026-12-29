@@ -41,7 +41,7 @@ page = page.replace("default-src 'self';", "default-src 'none'; script-src 'unsa
 page = page.replace("'self' blob:", "data: blob:").replace("connect-src 'self'", "connect-src data: blob:")
 page = page.replace('art/dawaa.png',data_uri('art/dawaa.png'))
 page = page.replace('art/sea.png',data_uri('art/sea.png'))
-page = page.replace('art/mint-studio.png',data_uri('art/mint-studio.png'))
+page = page.replace('art/emerald.png',data_uri('art/emerald.png'))
 page = page.replace('art/signature.png',data_uri('art/signature.png'))
 fonts = re.sub(r'url\((fonts/[^)]+)\)', lambda m: "url("+data_uri(m.group(1))+")", text("fonts.css"))
 page = page.replace('<link rel="stylesheet" href="fonts.css">','<style>'+fonts+'</style>')

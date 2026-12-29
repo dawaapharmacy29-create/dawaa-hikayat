@@ -100,40 +100,7 @@
    }
  };
  const heroEligible=p=>studioArt(p)&&edition(p)&&heroLayout[p.code];
- function paintHero(g,image,backdrop,p,b,layout,text,box){
-   const navy='#062835',teal='#006157';
-   g.drawImage(backdrop,0,0,1080,1920);
-   // The pharmacy's original horizontal lockup is part of the approved campaign master.
-   box(672,77,314,100,50,'white');
-   g.drawImage(image,740,126,237,76,694,84,270,86);
-   text('فرع '+names[b],208,128,45,277,navy,700);
-   text(layout.heading,540,250,77,918,navy);
-   text(layout.detail,540,347,51,900,teal,700);
-   const floorShadow=(x,y,r,h,alpha)=>{
-     g.save();g.translate(x,y);g.scale(r,h);
-     const shade=g.createRadialGradient(0,0,0,0,0,1);
-     shade.addColorStop(0,`rgba(1,49,55,${alpha})`);shade.addColorStop(1,'rgba(1,49,55,0)');
-     g.fillStyle=shade;g.fillRect(-1,-1,2,2);g.restore();
-   };
-   for(const item of layout.items){
-     const {path,cx,base,x,y,foot,scale,sourceOffset=0}=item;
-     floorShadow(x-14,y,foot*1.56,43,.20);
-     floorShadow(x,y-3,foot*1.23,14,.35);
-     g.save();g.translate(x,y);g.scale(scale,scale);g.translate(-cx,-base);
-     g.clip(new Path2D(path));
-     g.drawImage(image,-160-sourceOffset,-560);
-     g.restore();
-   }
-   const value=String(price(p));
-   const currency=layout.pair?'جنيه للاتنين':'جنيه';
-   g.font='800 137px latin';const w=g.measureText(value).width;
-   g.font='700 62px arabic';const unit=g.measureText(currency).width;
-   text(value,540+(unit+23)/2,1531,137,500,navy,800,true);
-   text(currency,540-(w+23)/2,1546,62,430,navy,700);
-   box(150,1640,780,141,71,navy);
-   text('للحجز ابعت',701,1710,56,353,'white',700);
-   text(p.ref,377,1710,77,316,'#71f1d8',800,true);
- }
+
 
 
  // V5, approved product assets only. Prices, reference and branch come from the active offer.
@@ -145,9 +112,32 @@
    '77588':{offer:'فيتامين سي هدية',brand:'VACATION',lines:['سيروم','هيالورونيك'],note:'للوجه',pos:[[555,1266,1.11],[799,1268,1.16]]},
    '76213':{offer:'عرض كابيكسي',brand:'CAPIXY',lines:['سيروم للرموش','والحواجب'],note:'١٠ مل',pos:[[672,1275,1.10]]}
  };
- function paintSignature(g,image,backdrop,p,b,layout,text,box){
-   const art=signatures[p.code];
-   g.drawImage(backdrop,0,0,1080,1920);
+
+ const showcase={
+   '70509':{lines:['غسول ستارفيل','وايتننج'],note:'٢٠٠ مل',pos:[[676,1255,1.17]]},
+   '80633':{lines:['كريم الأرز','د. إلفيش'],note:'للوجه',pos:[[530,1238,1.10],[825,1251,1.08]]},
+   '81010':{lines:['زيوت الشعر','تويست آند جو'],note:'معاها الماسك',pos:[[538,1244,1.025],[818,1247,1.10]]},
+   '75605':{pos:[[685,1246,1.04]]},
+   '77588':{lines:['سيروم','هيالورونيك'],note:'٣٠ مل للعبوة',pos:[[554,1242,1.054],[794,1250,1.105]]},
+   '76213':{lines:['كابيكسي','للرموش'],note:'سيروم ١٠ مل',pos:[[686,1252,1.055]]},
+   '81043':{brand:'SORALONE',lines:['سورالون','سيكا كريم جل'],note:'٦٠ مل',pos:[[675,1252,1.09]]}
+ };
+
+ function paintSignature(g,image,backdrop,p,b,layout,text,box,previous,trial){
+
+   const base=signatures[p.code];
+   const deal=trial?proposedPrice(p,trial):price(p);
+   const savingAmount=p.was?Math.round((p.was-deal)*100)/100:0;
+   const art=previous?base:{...base,...showcase[p.code]};
+   if(previous)g.drawImage(backdrop,0,0,1080,1920);
+   else{
+     // Fit the header and footer inside the story UI. Adjust only empty background between them.
+     g.drawImage(backdrop,0,0,941,795,0,-62,1080,912);
+     g.drawImage(backdrop,0,795,941,201,0,850,1080,322);
+     g.drawImage(backdrop,0,996,941,231,0,1172,1080,265);
+     g.drawImage(backdrop,0,1227,941,445,0,1437,1080,483);
+   }
+
    const gradient=(y,h)=>{
      const gold=g.createLinearGradient(0,y-h/2,0,y+h/2);
      gold.addColorStop(0,'#fff8c7');gold.addColorStop(.32,'#ffe686');
@@ -165,7 +155,10 @@
      text(label,x,y,size,width,gradient(y,size*.8),800,latin);
      g.restore();
    }
-   raised(art.offer,540,337,115,735,false,6);
+   const headline=previous||p.gift||layout.pair?art.offer:'وفّر '+num(savingAmount)+' جنيه';
+   raised(headline,540,previous?337:377,previous?115:(p.gift||layout.pair?95:83),previous?735:739,false,6);
+   g.save();
+   if(!previous)g.translate(4,21);
    // Never imply that the second-unit discount applies to the whole pack.
    if(p.gift){
      text('وفّر',216,564,47,183);
@@ -173,9 +166,10 @@
      text('جنيه',216,717,35,184,'white',700);
    }else{
      text(layout.pair?'خصم التانية':'خصم',216,577,layout.pair?40:59,232);
-     const pct=layout.pair?50:Math.round(100*saving(p)/p.was);
+     const pct=layout.pair?50:Math.round(100*savingAmount/p.was);
      raised(pct+'%',217,675,123,277,true);
    }
+   g.restore();
    g.save();g.textAlign='left';
    g.shadowColor='rgba(0,20,29,.55)';g.shadowOffsetY=5;g.shadowBlur=10;
    text(art.brand,70,878,40,312,'#ffde80',800,true);
@@ -203,6 +197,33 @@
      g.save();g.translate(x,y);g.scale(scale,scale);g.translate(-cx,-base);
      g.clip(new Path2D(path));g.drawImage(image,-160-sourceOffset,-560);g.restore();
    });
+
+   if(!previous){
+     const leftLabel=layout.pair?'متوسط سعر العبوة':p.gift?'قبل العرض':'قبل الخصم';
+     const rightLabel=p.gift||layout.pair?'سعر الاتنين':'بعد الخصم';
+     text(leftLabel,280,1475,43,399,'#fff',700);
+     text(rightLabel,790,1475,45,400,'#fff',700);
+     const other=String(layout.pair?deal/2:p.was);
+     text(other,280,1570,100,370,'#edf7f5',800,true);
+     if(!layout.pair){
+       const r=g.measureText(other).width*.5+16;
+       g.beginPath();g.moveTo(280-r,1587);g.lineTo(280+r,1553);
+       g.lineWidth=10;g.strokeStyle='#ff4b5c';g.stroke();
+     }
+     raised(String(deal),790,1568,123,412,true);
+     for(const x of [280,790])text('جنيه',x,1648,40,255,'#fff',700);
+     if(trial){
+       text('مسودة للمراجعة',540,1341,42,576,'white');
+       text('سعر مقترح  •  '+names[b],540,1758,48,682,'#ffe39a');
+     }else{
+       text('للحجز ابعت',752,1758,46,247);
+       text(p.ref,498,1758,59,215,'#ffe184',800,true);
+       box(364,1752,12,12,6,'#ffd260');
+       text(names[b],270,1758,41,141);
+     }
+     return;
+   }
+
    if(layout.pair){
      text('متوسط سعر العبوة',289,1510,44,409,'white',700);
      text(String(price(p)/2),289,1619,105,381,'white',800,true);
@@ -225,17 +246,78 @@
    text(names[b],283,1811,43,147);
  }
 
+
+ // A separate preview pipeline. Never pass hypothetical prices to replies, files, or results.
+ const gelMask={bytes:95054,items:[
+   {path:'M263 40 H497 L498 66 C483 113 477 249 472 372 L460 614 Q460 629 455 634 L456 706 Q456 729 379 729 Q304 729 303 706 V635 Q298 630 298 612 L287 376 C282 226 277 124 262 66 Z',cx:380,base:729,foot:137}
+ ]};
+ function trialLayout(p){
+   if(!p||!studioArt(p)||p.gift||p.pack||p.exp||p.until||p.giftExp||p.review)return null;
+   if(p.code==='81043'&&p.design==='designs/nx-81043.webp'&&p.was===295&&price(p)===236)return gelMask;
+   return ['70509','76213'].includes(p.code)?heroEligible(p):null;
+ }
+ function proposedPrice(p,percent){
+   if(!trialLayout(p)||![30,40].includes(percent))throw Error('عرض غير متاح للمقارنة');
+   return Math.round(p.was*(100-percent))/100;
+ }
+ const trialItems=()=>rows.filter(p=>allowed(p)&&trialLayout(p));
+ function trialDialog(ref){
+   const list=trialItems(), p=list.find(v=>v.ref===ref)||list[0];
+   if(!p)return;
+   const cards=[30,40].map(rate=>`<figure>
+     <figcaption>خصم ${num(rate)}٪ · ${money(proposedPrice(p,rate))}</figcaption>
+     <img class="media" width="1080" height="1920" alt="${h(title(p))} · تصور خصم ${num(rate)}٪" data-trial="${rate}">
+     <span class="unitResult" id="earn${rate}"></span>
+   </figure>`).join('');
+   const detail=p.code==='81043'?'راجع شكل العبوة المتاحة قبل اعتماد الصورة. الريل بعبوة مختلفة.':'طابق السعر الأصلي على العبوة قبل أي اعتماد.';
+   modal('تجربة الخصم · '+names[branch],`
+     ${list.length>1?`<div class="compareDesign">${toggles('trial',list.map(v=>[v.ref,title(v)]),p.ref)}</div>`:''}
+     <div class="quoteNote"><b>${h(title(p))}</b> · قبل الخصم ${money(p.was)} · سعر الجدول ${money(price(p))}<br>مقترحات للمراجعة فقط. ${detail}</div>
+     <div class="pairPreview trialGrid" role="group" aria-label="مقارنة الخصمين">${cards}</div>
+     <label class="quoteCost">تكلفة العبوة بالجنيه
+       <input id="trialCost" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="اختياري لحساب الفرق">
+     </label>
+     <div id="trialInfo" role="status">النسب من السعر الأصلي. التكلفة لا تُحفظ ولا تظهر على التصميم. التحميل والردود بسعر الجدول.</div>`);
+   const info=$('trialInfo'),empty=info.textContent,cost=$('trialCost');
+   cost.addEventListener('input',()=>{
+     const t=cost.value.trim().replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[,٫]/g,'.');
+     const valid=/^\d{1,7}(\.\d{1,4})?$/.test(t)&&Number(t)>0;
+     for(const rate of [30,40]){
+       const el=$('earn'+rate);
+       const diff=Math.round((proposedPrice(p,rate)-Number(t))*100)/100;
+       el.textContent=valid?(diff===0?'عند التكلفة':(diff<0?'خسارة ':'فوق التكلفة ')+money(Math.abs(diff))):'';
+       el.classList.toggle('costLoss',valid&&diff<=0);
+       if(valid&&diff>0){
+         const ratio=(price(p)-Number(t))/(proposedPrice(p,rate)-Number(t));
+         const tip=document.createElement('small');
+         tip.textContent='تحتاج تبيع '+num(Math.ceil(ratio*100)/100)+' ضعف الكمية لنفس مجمل الربح';
+         el.append(tip);
+       }
+     }
+     info.textContent=valid?'المقارنة بسعر الجدول قبل المصاريف، مع ثبات تكلفة الوحدة. الأرقام تقريبية.':t?'اكتب تكلفة موجبة بالأرقام.':empty;
+   });
+   for(const img of dialog.querySelectorAll('img[data-trial]')){
+     const rate=Number(img.dataset.trial);
+     renderArt(p,branch,false,rate).then(blob=>{
+       if(!img.isConnected)return;
+       const url=URL.createObjectURL(blob);
+       img.onload=img.onerror=()=>URL.revokeObjectURL(url);img.src=url;
+     }).catch(()=>{if(img.isConnected)img.replaceWith('الصورة محتاجة مراجعة. لم يتم تغيير السعر.')});
+   }
+ }
+
  const artCache=new Map();
  const fetchArt=async(p,b,previous=false)=>{
-   const id=[previous?'v4':'v5',b,p.ref,p.design,price(p),p.gift,p.was,p.pack].join('/');
+   const id=[previous?'v5':'v6',b,p.ref,p.design,price(p),p.gift,p.was,p.pack].join('/');
    if(artCache.has(id))return artCache.get(id);
    const job=renderArt(p,b,previous);
    artCache.set(id,job);
    if(artCache.size>12)artCache.delete(artCache.keys().next().value);
    try{return await job}catch(e){artCache.delete(id);throw e}
  };
- async function renderArt(p,b,previous){
-   const layout=heroEligible(p), backdrop=$(layout?(previous?'mintStudio':'masterStudio'):'sea'), image=new Image();
+ async function renderArt(p,b,previous,trial=0){
+   const layout=trial?trialLayout(p):heroEligible(p), backdrop=$(layout?(previous?'masterStudio':'emeraldStudio'):'sea'), image=new Image();
+   if(trial&&(!layout||previous||![30,40].includes(trial)))throw Error('معاينة غير متاحة');
    const blob=new Blob([await getBytes(p.design)],{type:p.design.endsWith('.png')?'image/png':/\.jpe?g$/i.test(p.design)?'image/jpeg':'image/webp'});
    image.src=URL.createObjectURL(blob);
    try{
@@ -255,8 +337,9 @@
      };
      const master=image.naturalWidth===1080&&image.naturalHeight===1920;
      if(layout&&master&&layout.bytes===blob.size){
-       (previous?paintHero:paintSignature)(g,image,backdrop,p,b,layout,text,box);
+       paintSignature(g,image,backdrop,p,b,layout,text,box,previous,trial);
      }else{
+     if(trial)throw Error('راجع صورة المنتج');
      const sea=$('sea');
      await sea.decode();
      g.drawImage(sea,0,0,1080,1920);
@@ -312,13 +395,13 @@
        const url=URL.createObjectURL(blob);
        el.onload=el.onerror=()=>URL.revokeObjectURL(url);
        delete el.dataset.file; el.src=url;
-     }).catch(()=>{if(el.isConnected){el.removeAttribute('data-art');el.alt='الأصل فقط، تعذّر تجهيز صورة الحجز';el.insertAdjacentHTML('afterend','<span class="warn artError">تعذّر تجهيز صورة الحجز</span>')}});
+     }).catch(()=>{if(el.isConnected){el.removeAttribute('data-art');el.src=urls(p.design)[0];el.alt='الأصل فقط، تعذّر تجهيز صورة الحجز';el.insertAdjacentHTML('afterend','<span class="warn artError">تعذّر تجهيز صورة الحجز</span>')}});
    }
  }
  document.addEventListener('toggle',e=>{if(e.target.matches('details.dayAll[open]'))paintArt(e.target)},true);
  function previewArt(p,large=false,previous=false){
    if(!studioArt(p))return pic(p,large);
-   return `<img class="${large?'media ':''}salesArt" data-art="${h(p.ref)}" data-layout="${previous?'previous':'new'}" alt="${h(title(p))} · ${h(p.ref)}" src="${h(urls(p.design)[0])}">`;
+   return `<img class="${large?'media ':''}salesArt" data-art="${h(p.ref)}" data-layout="${previous?'previous':'new'}" alt="${h(title(p))} · ${h(p.ref)}" width="1080" height="1920">`;
  }
 
  const refs=p=>`<bdi class="ref">${h(p.ref)}</bdi>`;
@@ -381,7 +464,7 @@
      </article>`;
    }).join('');
    return `<div class="between planHead"><div><h3>${order==='smart'?'ابدأ بالعروض دي':'نفس الاختيارات بترتيب الجدول'}</h3><p class="sub">كل صورة عليها كود حجز. راجع الرصيد والهدية قبل ما تنشر.</p></div>
-     <div class="group">${btn('shortPack','تحميل '+num(ps.length)+' صور','download','primary',batch)}${btn('shortText','رسالة مختصرة','text','outline',batch)}</div></div>
+     <div class="group">${btn('shortPack','تحميل '+num(ps.length)+' صور','download','primary',batch)}${btn('shortText','رسالة مختصرة','text','outline',batch)}${trialItems().length?btn('trial','جرّب ٣٠٪ و٤٠٪','','outline'):''}</div></div>
      <div class="deck">${focus}</div>`;
  }
 
@@ -710,6 +793,7 @@
    const hit=e.target.closest('[data-do]');if(!hit||hit.disabled||!plan)return;
    const {do:act,key:arg}=hit.dataset,p=rows.find(x=>x.ref===arg);
    if(act==='close')return dialog.close();
+   if(act==='trial')return trialDialog(arg);
    if(act==='preview'||act==='still'||act==='source'){preview(p,studioArt(p)||act==='still',act==='source');paintArt(dialog);return}
    if(act==='style'){
      const shown=rows.find(x=>x.ref===dialog.querySelector('img[data-art]')?.dataset.art);
