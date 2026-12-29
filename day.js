@@ -241,6 +241,19 @@ function storyCard(p,i){
   (info?'<details class="storyDetails"><summary>التفاصيل</summary><div>'+info+'</div></details>':'')+'</article>'
 }
 
+// Keep the existing per-batch publication action visible before all the stories.
+function publishPanel(batches){
+ const entries=batches.map((t,i)=>{
+  const action=Link.batchFoot(i,live(t).length>0);
+  if(!action)return '';
+  return '<div class="publishRow"><span class="publishTime">'+icon('clock')+esc(t.time)+'</span>'+action+'</div>';
+ }).filter(Boolean);
+ if(!entries.length)return '';
+ return '<section class="publishPanel" aria-label="تسجيل نشر اليوم">'+
+  '<div class="publishIntro"><h2>تأكيد نشر اليوم</h2><p>بعد نشر كل صور وريلز الدفعة على حالات واتساب، اضغط «تم النشر» واختر اسمك.</p></div>'+
+  '<div class="publishList">'+entries.join('')+'</div></section>';
+}
+
 function showDay(){
  const isNow=screen==='today',d=day?.branches[branch];
  const datePicker=isNow?'':'<label class="pick">'+icon('date')+'<select id="dateChoice" aria-label="اختار اليوم">'+
@@ -271,15 +284,14 @@ function showDay(){
    (ls.length?'<p>'+ar(rows.length)+' '+(rows.length===1?'ملف':'ملفات')+(ls.some(p=>p.reel?.file)?' · اسمع الفيديو قبل النشر':'')+'</p>':'')+
    '</div><div class="batchLoad">'+dl+'</div></div>';
   const cards=ls.map(p=>storyCard(p,acc++)).join('')||'<p class="allGone">مفيش استوريز متاحة في الدفعة دي.</p>';
-  return '<section class="batch" id="batch'+i+'">'+heading+Link.goneNote(t)+'<div class="storyGrid">'+cards+'</div>'+
-   (isNow?Link.batchFoot(i,ls.length>0):'')+'</section>'
+  return '<section class="batch" id="batch'+i+'">'+heading+Link.goneNote(t)+'<div class="storyGrid">'+cards+'</div></section>'
  }).join('');
  const extra=(d.more||[]).filter(p=>!Link.out(p)&&!late(p));
  const rest=d.more?.length?'<details id="batchmore" class="moreBox"><summary>'+icon('grid')+'عروض خارج الاستوريز <span>'+ar(extra.length)+'</span></summary><p>للرد على استفسار العميل فقط.</p>'+Link.goneNote({products:d.more})+'<div class="tidyList">'+extra.map(p=>tidy(p)).join('')+'</div></details>':'';
  const other=texts.length?'<details id="texts"><summary>'+icon('file')+'ردود إضافية <span>'+ar(texts.length)+'</span></summary><div class="textlist">'+texts.map(c=>textCard(...c)).join('')+'</div></details>':'';
  const notes=[d.goal,...d.batches.map(t=>t.role)].filter(Boolean);
  const guide=notes.length?'<details id="instructions" class="dayNotes"><summary>'+icon('story')+'تعليمات النشر</summary>'+notes.map(x=>'<p>'+esc(x)+'</p>').join('')+'</details>':'';
- main.innerHTML='<div class="daily" data-day="'+day.date+'" data-branch-name="'+branch+'">'+tools+datePicker+head+note+jump+batches+other+rest+guide+'</div>';
+ main.innerHTML='<div class="daily" data-day="'+day.date+'" data-branch-name="'+branch+'">'+tools+datePicker+head+(isNow?publishPanel(d.batches):'')+note+jump+batches+other+rest+guide+'</div>';
  for(const el of main.querySelectorAll('details')){
   if(prevOpen.has(el.id||el.closest('[data-code]')?.dataset.code))el.open=true
  }

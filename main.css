@@ -165,3 +165,23 @@ dialog{border:0;border-radius:18px;padding:0;width:min(94%,520px);max-width:94%;
  .head nav a,.head nav a:last-child{flex:1 0 auto}
  .dayTools .switch button{white-space:nowrap}
 }
+
+/* Today's existing publish actions, placed before the content for quick access. */
+.publishPanel{margin:14px 0 0;padding:16px 18px;background:#fff;border:1px solid #e0c36e;border-inline-start:5px solid #d5a82d;border-radius:16px;display:grid;gap:12px}
+.publishIntro h2{font-size:1.2rem;line-height:1.5;color:var(--ink)}
+.publishIntro p{color:var(--sub);font-size:.91rem;margin-top:3px;line-height:1.6}
+.publishList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:10px}
+.publishRow{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0;background:var(--bg)}
+.publishTime{display:flex;align-items:center;gap:6px;color:var(--deep);font-weight:800;font-size:.91rem}
+.publishPanel .batchFoot{margin:0;gap:6px;align-items:stretch}
+.publishPanel .batchFoot .done{min-width:0;min-height:52px;width:100%;font-size:1.1rem;font-weight:800;box-shadow:inset 0 0 0 1px #cfad50}
+.publishPanel .batchFoot .done:disabled{cursor:not-allowed;opacity:.7;box-shadow:none}
+.publishPanel .published{flex:1 1 100%;overflow-wrap:anywhere;font-size:.95rem}
+.publishPanel .offline{margin:0;width:100%;font-size:.85rem;padding:8px 10px}
+@media(max-width:760px){
+ .publishPanel{margin-top:12px;padding:12px;gap:10px;border-radius:13px}
+ .publishIntro h2{font-size:1.1rem}
+ .publishIntro p{font-size:.87rem}
+ .publishList{grid-template-columns:1fr}
+ .publishRow{padding:9px;gap:5px}
+}
