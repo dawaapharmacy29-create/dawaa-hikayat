@@ -135,9 +135,99 @@
    text(p.ref,377,1710,77,316,'#71f1d8',800,true);
  }
 
+
+ // V5, approved product assets only. Prices, reference and branch come from the active offer.
+ const signatures={
+   '70509':{offer:'عرض ستارفيل',brand:'STARVILLE',lines:['غسول','وايتننج'],note:'٢٠٠ مل',pos:[[681,1272,1.20]]},
+   '80633':{offer:'غسول سيكا هدية',brand:'DR ELVISH',lines:['كريم الأرز','د. إلفيش'],note:'للوجه',pos:[[524,1251,1.08],[822,1271,1.13]]},
+   '81010':{offer:'ماسك الشعر هدية',brand:'TWIST & GO',lines:['زيوت','تويست آند جو'],note:'للشعر',pos:[[539,1258,1.04],[833,1267,1.13]]},
+   '75605':{offer:'التانية بنص السعر',brand:'STARVILLE',lines:['رول أون','فريش بريز'],note:'٦٠ مل للعبوة',pos:[[674,1266,1.01]]},
+   '77588':{offer:'فيتامين سي هدية',brand:'VACATION',lines:['سيروم','هيالورونيك'],note:'للوجه',pos:[[555,1266,1.11],[799,1268,1.16]]},
+   '76213':{offer:'عرض كابيكسي',brand:'CAPIXY',lines:['سيروم للرموش','والحواجب'],note:'١٠ مل',pos:[[672,1275,1.10]]}
+ };
+ function paintSignature(g,image,backdrop,p,b,layout,text,box){
+   const art=signatures[p.code];
+   g.drawImage(backdrop,0,0,1080,1920);
+   const gradient=(y,h)=>{
+     const gold=g.createLinearGradient(0,y-h/2,0,y+h/2);
+     gold.addColorStop(0,'#fff8c7');gold.addColorStop(.32,'#ffe686');
+     gold.addColorStop(.72,'#ffca44');gold.addColorStop(1,'#f7a81b');
+     return gold;
+   };
+   function raised(label,x,y,size,width,latin=false,depth=0){
+     g.save();
+     g.shadowColor='rgba(0,9,16,.87)';g.shadowOffsetY=8;g.shadowBlur=10;
+     if(depth){
+       text(label,x,y+depth,size,width,'#77420b',800,latin);
+       g.shadowColor='transparent';
+       text(label,x,y+2,size,width,'#ffe590',800,latin);
+     }
+     text(label,x,y,size,width,gradient(y,size*.8),800,latin);
+     g.restore();
+   }
+   raised(art.offer,540,337,115,735,false,6);
+   // Never imply that the second-unit discount applies to the whole pack.
+   if(p.gift){
+     text('وفّر',216,564,47,183);
+     raised(String(saving(p)),216,648,104,269,true);
+     text('جنيه',216,717,35,184,'white',700);
+   }else{
+     text(layout.pair?'خصم التانية':'خصم',216,577,layout.pair?40:59,232);
+     const pct=layout.pair?50:Math.round(100*saving(p)/p.was);
+     raised(pct+'%',217,675,123,277,true);
+   }
+   g.save();g.textAlign='left';
+   g.shadowColor='rgba(0,20,29,.55)';g.shadowOffsetY=5;g.shadowBlur=10;
+   text(art.brand,70,878,40,312,'#ffde80',800,true);
+   art.lines.forEach((line,i)=>text(line,70,951+i*76,57,311));
+   box(70,1090,261,3,1,'#ffdc6e');
+   text(art.note,70,1143,43,302,'white',700);
+   g.restore();
+   function shadow(x,y,w,h,a){
+     g.save();g.translate(x,y);g.scale(w,h);
+     const shade=g.createRadialGradient(0,0,0,0,0,1);
+     shade.addColorStop(0,`rgba(0,10,20,${a})`);shade.addColorStop(1,'rgba(0,10,20,0)');
+     g.fillStyle=shade;g.fillRect(-1,-1,2,2);g.restore();
+   }
+   layout.items.forEach(({path,cx,base,foot,sourceOffset=0},i)=>{
+     const [x,y,scale]=art.pos[i],r=foot*scale*.75;
+     if(p.code==='76213'){
+       // Carton and applicator have different points of contact.
+       shadow(x-54,y-31,268,40,.52);
+       shadow(x-49,y-30,205,17,.69);
+       shadow(x+198,y,77,12,.89);
+     }else{
+       shadow(x-10,y,r*1.7,33,.58);
+       shadow(x,y-3,r*1.33,12,.8);
+     }
+     g.save();g.translate(x,y);g.scale(scale,scale);g.translate(-cx,-base);
+     g.clip(new Path2D(path));g.drawImage(image,-160-sourceOffset,-560);g.restore();
+   });
+   if(layout.pair){
+     text('متوسط سعر العبوة',289,1510,44,409,'white',700);
+     text(String(price(p)/2),289,1619,105,381,'white',800,true);
+     text('جنيه',289,1704,44,235,'white',700);
+   }else{
+     text(p.gift?'قبل العرض':'قبل الخصم',289,1510,46,410,'white',700);
+     const before=String(p.was);
+     text(before,289,1619,105,381,'white',800,true);
+     const strike=Math.min(205,g.measureText(before).width/2+17);
+     g.beginPath();g.moveTo(289-strike,1635);g.lineTo(289+strike,1604);
+     g.lineWidth=10;g.strokeStyle='#f83f54';g.stroke();
+     text('جنيه',289,1704,44,235,'white',700);
+   }
+   text(layout.pair||p.gift?'سعر الاتنين':'بعد الخصم',783,1510,46,405,'white',700);
+   raised(String(price(p)),783,1616,132,407,true);
+   text('جنيه',783,1704,44,235,'white',700);
+   text('للحجز ابعت',751,1811,46,248);
+   text(p.ref,497,1811,54,205,'#ffe184',800,true);
+   box(375,1805,12,12,6,'#ffd260');
+   text(names[b],283,1811,43,147);
+ }
+
  const artCache=new Map();
  const fetchArt=async(p,b,previous=false)=>{
-   const id=[previous?'v3':'v4',b,p.ref,p.design,price(p),p.gift,p.was,p.pack].join('/');
+   const id=[previous?'v4':'v5',b,p.ref,p.design,price(p),p.gift,p.was,p.pack].join('/');
    if(artCache.has(id))return artCache.get(id);
    const job=renderArt(p,b,previous);
    artCache.set(id,job);
@@ -145,7 +235,7 @@
    try{return await job}catch(e){artCache.delete(id);throw e}
  };
  async function renderArt(p,b,previous){
-   const layout=!previous&&heroEligible(p), backdrop=$(layout?'mintStudio':'sea'), image=new Image();
+   const layout=heroEligible(p), backdrop=$(layout?(previous?'mintStudio':'masterStudio'):'sea'), image=new Image();
    const blob=new Blob([await getBytes(p.design)],{type:p.design.endsWith('.png')?'image/png':/\.jpe?g$/i.test(p.design)?'image/jpeg':'image/webp'});
    image.src=URL.createObjectURL(blob);
    try{
@@ -165,7 +255,7 @@
      };
      const master=image.naturalWidth===1080&&image.naturalHeight===1920;
      if(layout&&master&&layout.bytes===blob.size){
-       paintHero(g,image,backdrop,p,b,layout,text,box);
+       (previous?paintHero:paintSignature)(g,image,backdrop,p,b,layout,text,box);
      }else{
      const sea=$('sea');
      await sea.decode();
