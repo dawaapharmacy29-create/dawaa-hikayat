@@ -47,7 +47,7 @@
  dialog.addEventListener('close',()=>{if(dialog.contains($('toast')))document.body.append($('toast'));dialog.replaceChildren()});
  const mediaFile=path=>/^(?:designs|reels|stories|posts|short)\/[a-zA-Z0-9_.%+ /-]+$/.test(path)&&!path.includes('..');
  const origin='https://raw.githubusercontent.com/dawaapharmacy29-create/dawaa-hikayat/16e67160687fde4641e2555138f0212315c6c247/';
- const urls=path=>mediaFile(path)?[path,origin+path,'https://dawaapharmacy29-create.github.io/dawaa-hikayat/'+path]:[];
+ const urls=path=>mediaFile(path)?[...(window.DawaaAssets&&!window.DawaaAssets.has(path)?[]:[path]),origin+path,'https://dawaapharmacy29-create.github.io/dawaa-hikayat/'+path]:[];
  const fallback=el=>{
    const next=Number(el.dataset.at||0)+1;
    const src=urls(el.dataset.file)[next];
@@ -56,7 +56,7 @@
  };
  document.addEventListener('error',e=>{if(e.target.dataset?.file)fallback(e.target)},true);
  const pic=(p,large=false)=>`<img ${large?'class="media"':'loading="lazy"'} alt="${h(title(p))}" data-file="${h(p.design)}" src="${h(urls(p.design)[0])}">`;
- const video=p=>`<video class="media" controls playsinline preload="metadata" poster="${h(p.design)}" data-file="${h(p.reel.file)}" src="${h(urls(p.reel.file)[0])}"></video>`;
+ const video=p=>`<video class="media" controls playsinline preload="metadata" poster="${h(urls(p.design)[0])}" data-file="${h(p.reel.file)}" src="${h(urls(p.reel.file)[0])}"></video>`;
  const flagged=p=>priceReview(p)||parts(p).some(priceReview);
  const hint=p=>flagged(p)?'راجع سعر ميلاتايم 74706. الجدول فيه ٣٠٠ ج.م والقرار السابق ٣٧٥ ج.م. نسخ العرض وتنزيله متوقفين.':p.review||p.reel?.review||'';
  const refs=p=>`<bdi class="ref">${h(p.ref)}</bdi>`;
@@ -87,9 +87,9 @@
    rows=sets.flatMap(t=>t.rows);
    if(view==='library'){
      const more=filter==='more';
-     const src=more?data.more||[]:extras;
+     const src=more?data.more||[]:extras.concat((plan.gifts?.[branch]||[]).map(p=>({...p,branches:[branch],group:'gift'})));
      rows=src.map((p,i)=>({...p,ref:(branch==='shami'?'M':'K')+date.slice(8)+(more?'E':'L')+String(i+1).padStart(2,'0')}))
-       .filter(p=>(more||p.branches.includes(branch)&&(filter===p.group||filter==='gift'&&p.gift))&&available(p,asOf(),out));
+       .filter(p=>(more||p.branches.includes(branch)&&(filter===p.group))&&available(p,asOf(),out));
    }
    visible=rows.filter(p=>match(p,query));
  }
@@ -97,13 +97,16 @@
  const stat=(ic,s)=>`<span>${icon(ic)}${h(s)}</span>`;
  function render(){
    populate();
+   const url=new URL(location.href);
+   url.search=new URLSearchParams({day:date,branch,order}).toString();
+   history.replaceState(null,'',url);
    $('branch').innerHTML=toggles('branch',Object.entries(names),branch);
    $('nav').innerHTML=toggles('view',labels,view);
    $('datebar').innerHTML=`<label class="date">${icon('day')}${dateText(date,true)}${icon('down')}<select aria-label="تاريخ الجدول" id="dates">${plan.days.map(d=>`<option value="${d.date}" ${date===d.date?'selected':''}>${dateText(d.date,true)}</option>`).join('')}</select></label>`+(date!==today()&&plan.days.some(d=>d.date===today())?btn('today','النهارده'):'');
    $('name').textContent=view==='day'?current().branches[branch].title:view==='library'?'مكتبة العروض':'نتائج الحالات';
    $('summary').innerHTML=stat('bag','فرع '+names[branch])+(view==='day'?stat('library',num(rows.length)+' حالات')+stat('clock',sets.length===1?sets[0].time:num(sets.length)+' دفعات'):stat('text',view==='library'?'حسب الفرع والتاريخ':'تسجيل يدوي على الجهاز'));
    $('actions').innerHTML=actions();
-   $('toolbar').innerHTML=`<div class="tools"><div class="pair"><h2>${view==='day'?'حالات اليوم':view==='library'?'المكتبة':'متابعة الحجوزات'}</h2><span class="count" id="total"></span></div>
+   $('toolbar').innerHTML=`<div class="tools"><div class="pair"><h2>${view==='day'?(date===today()?'حالات اليوم':'حالات '+dateText(date)):view==='library'?'المكتبة':'متابعة الحجوزات'}</h2><span class="count" id="total"></span></div>
     <div class="toolsLeft">${view!=='library'?`<div class="tabs">${toggles('order',[['smart','المقترح'],['original','الأصلي']],order)}</div>`:''}
     <label class="search">${icon('find')}<input type="search" value="${h(query)}" id="query" aria-label="بحث بالاسم أو الكود" placeholder="ابحث بالاسم أو الكود"></label></div></div>`;
    feed();
@@ -115,6 +118,7 @@
    let body='';
    if(view==='library')body=`<div class="options">${toggles('filter',Object.entries(collection),filter)}</div><br>`;
    if(view==='day'){
+     if(!plan.days.some(d=>d.date===today())&&date!==today())body+='<div class="note">النهارده خارج الجدول. دي معاينة لليوم المختار.</div>';
      if(out.size)body+=`<div class="note between"><span>محاكاة نفاد · ${num(out.size)} صنف</span>${btn('restore','استرجاع الكل','','outline')}</div>`;
      body+=sets.map((t,i)=>{
        const subset=visible.filter(p=>p.batch===i);
@@ -372,7 +376,10 @@
      [plan,extras]=await Promise.all([load('brand-days.json'),load('near.json')]);
      loadBook();
      const days=plan.days.map(d=>d.date);
-     date=days.includes(today())?today():days.includes('2026-12-29')?'2026-12-29':days[0];
+     const params=new URLSearchParams(location.search);
+     date=days.includes(params.get('day'))?params.get('day'):days.includes(today())?today():days.includes('2026-12-29')?'2026-12-29':days[0];
+     if(Object.hasOwn(names,params.get('branch')))branch=params.get('branch');
+     if(params.get('order')==='original')order='original';
      render();
    }catch(err){console.error(err);$('feed').innerHTML='<div class="empty">تعذّر فتح جدول الحالات. راجع اتصالك وأعد تحميل الصفحة.</div>'}
  }

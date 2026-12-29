@@ -25,13 +25,13 @@
   function arrange(rows){
     // Keep covers, services and prescription notices in place. Move testimonials after the offers.
     const pool=rows.filter(sellable).sort((a,b)=>{
-      const tier=p=>priceReview(p)?4:p.items?3:p.gift?2:price(p)<=300?0:1;
+      const tier=p=>priceReview(p)?4:p.items?3:p.gift?2:price(p)<=300?0:price(p)>600?3:1;
       return tier(a)-tier(b)||(price(a)||0)-(price(b)||0)||a.position-b.position;
     });
     if(!pool.length)return rows;
     const sorted=[];
     while(pool.length){
-      const next=pool.findIndex(p=>!sorted.length||group(p)!==group(sorted.at(-1))&&!!p.gift===!!pool[0].gift&&!priceReview(p)&&!p.items);
+      const next=pool.findIndex(p=>!sorted.length||group(p)!==group(sorted.at(-1))&&!!p.gift===!!pool[0].gift&&!priceReview(p)&&!p.items&&price(p)<=Math.max(600,price(pool[0])));
       sorted.push(pool.splice(Math.max(0,next),1)[0]);
     }
     sorted.push(...rows.filter(p=>p.kind==='review'));
