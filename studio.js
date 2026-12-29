@@ -93,7 +93,7 @@
    }
    visible=rows.filter(p=>match(p,query));
  }
- const labels=[['day','الحالات','day'],['library','المكتبة','library']];
+ const labels=[['day','الحالات','day'],['library','المكتبة','library'],['stats','النتائج','stats']];
  const stat=(ic,s)=>`<span>${icon(ic)}${h(s)}</span>`;
  function render(){
    populate();
@@ -104,11 +104,12 @@
    $('summary').innerHTML=stat('bag','فرع '+names[branch])+(view==='day'?stat('library',num(rows.length)+' حالات')+stat('clock',sets.length===1?sets[0].time:num(sets.length)+' دفعات'):stat('text',view==='library'?'حسب الفرع والتاريخ':'تسجيل يدوي على الجهاز'));
    $('actions').innerHTML=actions();
    $('toolbar').innerHTML=`<div class="tools"><div class="pair"><h2>${view==='day'?'حالات اليوم':view==='library'?'المكتبة':'متابعة الحجوزات'}</h2><span class="count" id="total"></span></div>
-    <div class="toolsLeft">${view==='day'?`<div class="tabs">${toggles('order',[['smart','المقترح'],['original','الأصلي']],order)}</div>`:''}
+    <div class="toolsLeft">${view!=='library'?`<div class="tabs">${toggles('order',[['smart','المقترح'],['original','الأصلي']],order)}</div>`:''}
     <label class="search">${icon('find')}<input type="search" value="${h(query)}" id="query" aria-label="بحث بالاسم أو الكود" placeholder="ابحث بالاسم أو الكود"></label></div></div>`;
    feed();
  }
  function feed(){
+   if(view==='stats')return statsFeed();
    $('total').textContent=num(visible.length);
    const empty=`<div class="empty">${query?'مفيش نتائج في الاختيار ده.':'مفيش حالات متاحة للاختيار ده.'}${query?btn('reset','مسح البحث','','outline'):''}</div>`;
    let body='';
@@ -211,6 +212,115 @@
  dialog.addEventListener('change',e=>{if(e.target.type==='checkbox'&&$('draft'))updateMessage()});
 
 
+ const storageKey='dawaa.offersStudio.v2';
+ const labelsByMetric={views:'المشاهدات',responses:'الردود',orders:'الحجوزات',bills:'فواتير مطابقة'};
+ const keys=Object.keys(labelsByMetric);
+ const makeKey=(ref,dt=date,mode=order,b=branch)=>[dt,b,mode,ref].join('/');
+ const measure=(p,dt=date,mode=order,b=branch)=>book[makeKey(p.ref,dt,mode,b)]||{};
+ const fmt=n=>n==null?'—':num(n);
+ const validN=n=>n===null||(Number.isSafeInteger(n)&&n>=0&&n<=99999999);
+ const fieldsOk=record=>record&&keys.every(k=>validN(record[k]));
+ let compareDate='',compareOrder='',incoming=null;
+ const orderText=o=>o==='smart'?'المقترح':'الأصلي';
+ function remember(next){
+   book=next;
+   try{localStorage.setItem(storageKey,JSON.stringify(book));return true}
+   catch{return false}
+ }
+ function loadBook(){
+   try{book=validated(JSON.parse(localStorage.getItem(storageKey)||'{}'))}
+   catch{book={};alertUser('تعذر قراءة النتائج على الجهاز. استخدم نسخة محفوظة لو متاحة.')}
+ }
+ function validated(input){
+   if(!input||typeof input!=='object'||Array.isArray(input))throw Error();
+   const clean={}, valid=new Set();
+   for(const d of plan.days)for(const b of Object.keys(names)){
+     const entries=batches(d,b,'original',new Set(),d.date).flatMap(s=>s.all);
+     for(const p of entries)for(const m of ['smart','original'])valid.add(makeKey(p.ref,d.date,m,b));
+   }
+   for(const [k,r] of Object.entries(input)){
+     if(!valid.has(k)||!fieldsOk(r))throw Error();
+     clean[k]=Object.fromEntries(keys.map(n=>[n,r[n]]));
+   }
+   return clean;
+ }
+ function statsEditor(p){
+   const values=measure(p);
+   modal(title(p),`<div>${refs(p)} · ${names[branch]} · ${dateText(date)} · ${orderText(order)}</div>
+     <p class="note">سجّل كل عميل مرة واحدة في ردود العرض. احسب الفاتورة بعد مطابقة الكود والصنف والفرع. سيب أي رقم مجهول فاضي.</p>
+     <div class="kpis edit">${keys.map(k=>`<label>${labelsByMetric[k]}<input type="text" inputmode="numeric" maxlength="8" class="field" id="metric-${k}" placeholder="—" value="${values[k]??''}"></label>`).join('')}</div>
+     <p class="sub">الأرقام تخص الحالة دي بس. متكتبش أسماء أو أرقام تليفونات.</p>
+     ${btn('save','حفظ على الجهاز','stats','primary',p.ref)}`);
+ }
+ function saveRow(p){
+   const r={};
+   for(const k of keys){
+     const str=Offers.fold($('metric-'+k).value.trim());
+     if(!/^\d{0,8}$/.test(str))return alertUser('اكتب عدد صحيح أو سيب الخانة فاضية.');
+     r[k]=str===''?null:Number(str);
+   }
+   const next={...book},uid=makeKey(p.ref);
+   if(keys.every(k=>r[k]==null))delete next[uid];else next[uid]=r;
+   const saved=remember(next);
+   dialog.close();render();alertUser(saved?'اتحفظت النتيجة على الجهاز.':'التخزين مش متاح، احفظ نسخة ملف قبل الخروج.');
+ }
+ function summary(dt,mode){
+   const set=Object.entries(book).filter(([k])=>k.startsWith(`${dt}/${branch}/${mode}/`)).map(x=>x[1]);
+   return Object.fromEntries(keys.map(k=>{const values=set.map(x=>x[k]).filter(n=>n!=null);return [k,{n:values.length?values.reduce((s,n)=>s+n,0):null,count:values.length}]}));
+ }
+ function statsFeed(){
+   const past=plan.days.filter(d=>d.date!==date&&d.date<=today());
+   if(!past.some(d=>d.date===compareDate))compareDate=past.filter(d=>d.date<date).at(-1)?.date||past.at(-1)?.date||'';
+   const otherOrder=compareOrder||(order==='smart'?'original':'smart');
+   const a=summary(date,order),b=summary(compareDate,otherOrder);
+   const recorded=all.filter(p=>!rows.some(r=>r.ref===p.ref)&&book[makeKey(p.ref)]&&match(p,query));
+   const show=[...visible,...recorded];
+   $('total').textContent=num(show.length);
+   const counts=keys.map(k=>`<article class="box"><span>${labelsByMetric[k]}</span><b>${fmt(a[k].n)}</b><small>${a[k].count?'من '+num(a[k].count)+' حالات':'غير مسجّل'}</small><div class="line sub">المقارنة · ${fmt(b[k].n)} ${b[k].count?'من '+num(b[k].count)+' حالات':''}</div></article>`).join('');
+   $('feed').innerHTML=`<div class="stack results">
+    <div class="note">سجّل أرقام كل حالة من واتساب يدويًا. الأرقام هنا بتجمع الحالات المسجلة للفرع في الترتيب المختار. نفس العميل ممكن يرد على أكتر من حالة.</div>
+    ${compareDate?`<div class="pair"><strong>قارن مع</strong>
+      <select class="field compact" id="compareDate" aria-label="يوم المقارنة">${past.map(d=>`<option value="${d.date}" ${d.date===compareDate?'selected':''}>${dateText(d.date)}</option>`).join('')}</select>
+      <select class="field compact" id="compareMode" aria-label="ترتيب المقارنة">${['original','smart'].map(m=>`<option value="${m}" ${otherOrder===m?'selected':''}>${orderText(m)}</option>`).join('')}</select></div>`:''}
+    <div class="kpis">${counts}</div>
+    <div class="box"><p class="sub">اختار يوم بنفس الميعاد وعروض متقاربة، وقارن نفس عدد الحالات. البحث بيصفّي القائمة بس.</p>
+     ${show.map(p=>`<div class="line between"><div><strong>${h(title(p))}</strong> ${refs(p)}<br><small>${keys.map(k=>labelsByMetric[k]+' '+fmt(measure(p)[k])).join(' · ')}</small></div>${btn('edit',book[makeKey(p.ref)]?'تعديل':'سجّل','','secondary',p.ref)}</div>`).join('')||'<p>مفيش حالات مطابقة.</p>'}</div></div>`;
+ }
+
+
+ function backup(){
+   const snapshot={format:'dawaa-studio-v2',results:book};
+   asFile(new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'}),'Dawaa-results-'+today()+'.json');
+ }
+ function restoreFile(){
+   modal('استرجاع نتائج الفرعين',`<p>اختار ملف النتائج اللي حفظته من الاستوديو. الملف هيتقري على جهازك بس.</p><input type="file" class="field" id="file" accept=".json,application/json" aria-label="ملف النتائج"><div id="importDetails" class="stack"></div>`);
+ }
+ async function readBackup(file){
+   const target=$('importDetails');incoming=null;target.replaceChildren();
+   if(!file)return;
+   try{
+     if(file.size>1500000)throw Error();
+     const payload=JSON.parse(await file.text());
+     if(payload.format!=='dawaa-studio-v2')throw Error();
+     const clean=validated(payload.results);
+     if(!target.isConnected||$('file').files[0]!==file)return;
+     const existing=Object.keys(clean).filter(k=>book[k]).length;
+     incoming=clean;
+     target.innerHTML=`<p>الملف فيه ${num(Object.keys(clean).length)} نتيجة للفرعين، منها ${num(existing)} موجودة بالفعل. تقدر تحفظ نسخة من أرقامك الحالية الأول.</p>${btn('export','حفظ نسخة حالية','download','outline')}${btn('addNew','إضافة الناقص فقط','','primary')}${existing?btn('overwrite','دمج مع تفضيل أرقام الملف','','outline'):''}`;
+   }catch{target.textContent='الملف غير صالح للإصدار ده. راجع نسخة النتائج.'}
+ }
+ function importResults(overwrite){
+   if(!incoming)return;
+   const ok=remember(overwrite?{...book,...incoming}:{...incoming,...book});
+   incoming=null;dialog.close();render();alertUser(ok?'اتحفظت النتائج.':'النتائج مؤقتة، احفظ نسخة قبل الخروج.');
+ }
+ document.addEventListener('change',e=>{
+   if(e.target.id==='file')readBackup(e.target.files[0]);
+   else if(e.target.id==='compareDate'){compareDate=e.target.value;feed()}
+   else if(e.target.id==='compareMode'){compareOrder=e.target.value;feed()}
+ });
+
+
  function preview(p,still=false){
    const movie=!!p.reel?.file;
    modal(title(p),`
@@ -231,6 +341,11 @@
    const {do:act,key:arg}=hit.dataset,p=rows.find(x=>x.ref===arg);
    if(act==='close')return dialog.close();
    if(act==='preview'||act==='still')return preview(p,act==='still');
+   if(act==='edit')return statsEditor(all.find(item=>item.ref===arg));
+   if(act==='save')return saveRow(all.find(item=>item.ref===arg));
+   if(act==='export')return backup();
+   if(act==='import')return restoreFile();
+   if(act==='addNew'||act==='overwrite')return importResults(act==='overwrite');
    if(act==='reply'&&p&&allowed(p))return copy(reply(p,branch));
    if(act==='get'||act==='imageOnly')return download([p],hit,false,act==='imageOnly');
    if(act==='copyDraft')return copy($('draft').value);
@@ -255,6 +370,7 @@
    const load=async path=>{const r=await fetch(path);if(!r.ok)throw Error();return r.json()};
    try{
      [plan,extras]=await Promise.all([load('brand-days.json'),load('near.json')]);
+     loadBook();
      const days=plan.days.map(d=>d.date);
      date=days.includes(today())?today():days.includes('2026-12-29')?'2026-12-29':days[0];
      render();
