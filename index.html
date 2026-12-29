@@ -1,15 +1,41 @@
 <!doctype html>
-<html lang="ar-EG" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>حكايات دواء | تجربة العروض</title><link rel="stylesheet" href="fonts.css">
-<style>body{font:18px arabic,sans-serif;max-width:880px;margin:5vh auto;padding:1rem;color:#102c38}button{font:inherit;border:0;background:#065d56;color:white;padding:.5rem 2rem;border-radius:1rem}</style>
-<h1>حكايات دواء · نسخة التجربة</h1><p>معاينة محلية منفصلة عن سجل النشر</p>
-<button data-id="shami">الشامي</button> <button data-id="shukri">شكري</button>
-<main>بنجهّز الحالات…</main>
-<script src="offer-plan.js"></script><script>
-const root=document.querySelector('main');
-fetch('brand-days.json').then(r=>r.json()).then(plan=>{
- const day=plan.days.find(d=>d.date===Offers.today())||plan.days.find(d=>d.date==='2026-12-29')||plan.days[0];
- function show(id){root.replaceChildren(Offers.dateText(day.date));for(const b of Offers.batches(day,id,'smart',new Set(),[day.date,Offers.today()].sort().pop()))for(const p of b.rows){const el=document.createElement('p');el.textContent=p.ref+' · '+Offers.line(p);root.append(el)}}
- document.querySelectorAll('button').forEach(b=>b.onclick=()=>show(b.dataset.id));show('shami')
-}).catch(()=>root.textContent='تعذّر تحميل الجدول.');
-</script></html>
+<html lang="ar-EG" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#102c39">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: https://raw.githubusercontent.com https://dawaapharmacy29-create.github.io; media-src 'self' blob: https://raw.githubusercontent.com https://dawaapharmacy29-create.github.io; connect-src 'self' https://raw.githubusercontent.com https://dawaapharmacy29-create.github.io; base-uri 'none'; object-src 'none'; form-action 'none'">
+<title>حكايات دواء | استوديو العروض</title>
+<link rel="icon" href="art/dawaa.png">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="studio.css">
+<script defer src="zip.js"></script>
+<script defer src="offer-plan.js"></script>
+<script defer src="studio.js"></script>
+</head>
+<body>
+<header><div class="wrap top">
+ <div class="brand"><div class="logo"><img src="art/dawaa.png" alt=""></div>حكايات دواء <span class="test">تجربة</span></div>
+ <nav aria-label="صفحات الاستوديو" id="nav"></nav>
+ <div id="branch" class="tabs" role="group" aria-label="الفرع"></div>
+</div></header>
+<main class="wrap">
+ <section class="hero">
+  <svg class="lines" viewBox="0 0 620 220" preserveAspectRatio="none" aria-hidden="true" id="lines"></svg>
+  <div class="intro">
+   <div id="datebar"></div>
+   <h1 id="name">استوديو العروض</h1>
+   <div id="summary" class="summary"></div>
+  </div>
+  <div class="actions" id="actions"></div>
+ </section>
+ <div id="toolbar"></div>
+ <section id="feed" aria-live="polite"><p class="empty">بنجهّز الحالات…</p></section>
+ <footer>نسخة تجربة مستقلة · النتائج على جهازك فقط · مفيش نشر أو إرسال تلقائي</footer>
+</main>
+<dialog id="modal" aria-labelledby="modalTitle"></dialog>
+<div id="toast" role="status"></div>
+</body>
+</html>
