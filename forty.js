@@ -24,7 +24,8 @@
  async function packshot(p){
    if(!loaded.has(p.code))loaded.set(p.code,(async()=>{
      const path='designs/nx-'+p.code+'.webp';
-     const response=await fetch(path,{credentials:'omit'});
+     // Keep the owner's session on this relative image path in a private preview.
+     const response=await fetch(path,{credentials:'same-origin'});
      if(!response.ok)throw Error('missing asset');
      const bytes=await response.arrayBuffer();
      if(bytesToHex(await crypto.subtle.digest('SHA-256',bytes))!==p.hash)throw Error('pack image changed');
